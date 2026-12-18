@@ -1,5 +1,7 @@
 # Roadmap
 
+Status (December 2026): M1–M3 are implemented locally. S1–S4 scenario cases, deterministic oracle, evidence journal, graph, dataset generator/validator (17 rows, test split sealed) and `drevk dataset generate|validate` CLI commands exist. No Adaption training run has been launched.
+
 ## MVP — local single-node lab
 - Docker Compose environment.
 - Four canonical scenarios.
