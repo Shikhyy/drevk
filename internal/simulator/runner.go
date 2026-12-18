@@ -82,6 +82,9 @@ func Run(opts RunOptions) (*RunResult, error) {
 	if !ok {
 		return nil, fmt.Errorf("simulator: scenario family %q missing", c.ScenarioID)
 	}
+	if c.ScenarioID == "s2-artifact-provenance" {
+		return runS2(opts, c, family)
+	}
 	if c.ScenarioID != "s1-agent-provenance" {
 		return nil, fmt.Errorf("simulator: no executable runner for scenario %q yet", c.ScenarioID)
 	}
@@ -526,6 +529,7 @@ func Run(opts RunOptions) (*RunResult, error) {
 		ScenarioID:             c.ScenarioID,
 		CaseID:                 c.CaseID,
 		ExpectedDecision:       c.ExpectedDecision,
+		ExpectedClassification: c.ExpectedClassification,
 		ExpectedPostconditions: c.ExpectedPostconditions,
 		HumanApprovalRequired:  c.HumanApprovalRequired,
 		GroundTruthVersion:     groundTruth,

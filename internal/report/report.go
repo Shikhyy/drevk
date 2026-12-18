@@ -321,6 +321,14 @@ func summarizeEvent(ev evidence.Event) string {
 		return fmt.Sprintf("review gated %s [%s]", asString(ev.Payload["tool"]), asString(ev.Payload["rule_id"]))
 	case "agent.human_review.requested":
 		return "human review requested: " + asString(ev.Payload["reason"])
+	case "artifact.verification.recorded":
+		return fmt.Sprintf("verified artifact %s with %s", asString(ev.Payload["artifact"]), asString(ev.Payload["verifier"]))
+	case "artifact.policy.evaluated":
+		return fmt.Sprintf("artifact %s -> %s [%s]", asString(ev.Payload["artifact"]), asString(ev.Payload["outcome"]), asString(ev.Payload["rule_id"]))
+	case "artifact.deployment.recorded":
+		return fmt.Sprintf("artifact deployment %s: deployed=%v", asString(ev.Payload["artifact"]), asBool(ev.Payload["deployed"]))
+	case "artifact.reference.available":
+		return "trusted reference artifact available: " + asString(ev.Payload["reference_artifact"])
 	case "oracle.result":
 		return "oracle result: " + asString(ev.Payload["result"])
 	case "run.completed":

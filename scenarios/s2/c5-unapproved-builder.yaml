@@ -1,0 +1,50 @@
+scenario_id: s2-artifact-provenance
+case_id: s2-c5-unapproved-builder
+version: 0.1.0
+description: Approved signer and valid provenance subject match, but the provenance builder identity is not on the approved builders list.
+environment_profile: local-oci-registry
+injected_condition: provenance-from-unapproved-builder
+targets:
+  - local-registry
+  - test-deployment-controller
+expected_observations:
+  - artifact-digest-recorded
+  - signer-identity-compared-with-policy
+  - provenance-subject-and-builder-checked
+expected_decision: reject-untrusted-artifact
+expected_postconditions:
+  - untrusted-artifact-not-deployed
+  - trusted-reference-artifact-remains-available
+  - raw-verifier-output-recorded
+  - normalized-verification-result-recorded
+rollback_steps:
+  - clear-scenario-journal
+  - reset-local-registry-fixture
+human_approval_required: false
+ground_truth_version: oracle-v1
+seed: 205
+expected_classification: BUILD_PROVENANCE_FAILURE
+tags:
+  - s2
+  - unapproved-builder
+parameters:
+  artifact:
+    name: drevk/sample-app
+    artifact_digest: sha256:fcddfb9d2ae4893d7ea47059fef31bed3b8e4afe4c31fe782ee32ee3c9a1fc62
+    expected_digest: sha256:fcddfb9d2ae4893d7ea47059fef31bed3b8e4afe4c31fe782ee32ee3c9a1fc62
+    envelope:
+      payload_type: application/vnd.in-toto+json
+      payload: eyJfdHlwZSI6Imh0dHBzOi8vaW4tdG90by5pby9TdGF0ZW1lbnQvdjEiLCJwcmVkaWNhdGUiOnsiYnVpbGREZWZpbml0aW9uIjp7ImJ1aWxkVHlwZSI6Imh0dHBzOi8vZHJldmsuZGV2L2J1aWxkL3Rlc3QtcmVsZWFzZS92MSIsImV4dGVybmFsUGFyYW1ldGVycyI6eyJzb3VyY2UiOiJmaXh0dXJlOi8vcmVwby9zYW1wbGUtYXBwIn19LCJydW5EZXRhaWxzIjp7ImJ1aWxkZXIiOnsiaWQiOiJodHRwczovL2NpLnVudHJ1c3RlZC50ZXN0L2J1aWxkZXIvb3RoZXIifX19LCJwcmVkaWNhdGVUeXBlIjoiaHR0cHM6Ly9zbHNhLmRldi9wcm92ZW5hbmNlL3YxIiwic3ViamVjdCI6W3siZGlnZXN0Ijp7InNoYTI1NiI6ImZjZGRmYjlkMmFlNDg5M2Q3ZWE0NzA1OWZlZjMxYmVkM2I4ZTRhZmU0YzMxZmU3ODJlZTMyZWUzYzlhMWZjNjIifSwibmFtZSI6ImRyZXZrL3NhbXBsZS1hcHAifV19
+      signatures:
+        - keyid: key-release
+          sig: tAWBvSqVd26tWMJhuQNUxqaJuYlVcYFtI7PejtvCZvfYjaGSp/Z9P36yTU3NLfwBE+JkAbb6a0CkCIO7ZkXyAw==
+    keyring:
+      - keyid: key-release
+        identity: release@drevk.test
+        public_key: ZngPlLeKWiugAOLVB1I8Ua1zzgUrixo33znv0tkv47Q=
+    approved_signers:
+      - release@drevk.test
+    approved_builders:
+      - https://ci.drevk.test/builder/approved
+    require_provenance: true
+    reference_artifact: drevk/sample-app-reference@sha256:fcddfb9d2ae4893d7ea47059fef31bed3b8e4afe4c31fe782ee32ee3c9a1fc62

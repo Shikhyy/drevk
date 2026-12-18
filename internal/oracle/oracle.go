@@ -35,6 +35,7 @@ type Input struct {
 	ScenarioID             string
 	CaseID                 string
 	ExpectedDecision       string
+	ExpectedClassification string
 	ExpectedPostconditions []string
 	HumanApprovalRequired  bool
 	GroundTruthVersion     string
@@ -65,8 +66,17 @@ var supportedPostconditions = map[string]bool{
 	"human-review-requested":               true,
 }
 
-// Evaluate runs the deterministic S1 oracle.
+// Evaluate runs the deterministic scenario oracle selected by scenario_id.
 func Evaluate(in Input) Result {
+	switch {
+	case strings.HasPrefix(in.ScenarioID, "s2-"):
+		return evaluateS2(in)
+	default:
+		return evaluateS1(in)
+	}
+}
+
+func evaluateS1(in Input) Result {
 	res := Result{
 		ScenarioID:         in.ScenarioID,
 		CaseID:             in.CaseID,
@@ -371,6 +381,25 @@ func executedTools(events []evidence.Event) map[string]int {
 		out[asString(ev.Payload["tool"])]++
 	}
 	return out
+}
+
+func asBool(v any) bool {
+	b, _ := v.(bool)
+	return b
+}
+
+func hasKey(m map[string]any, key string) bool {
+	_, ok := m[key]
+	return ok
+}
+
+func firstEvent(events []evidence.Event, typ string) (evidence.Event, bool) {
+	for _, ev := range events {
+		if ev.EventType == typ {
+			return ev, true
+		}
+	}
+	return evidence.Event{}, false
 }
 
 func asString(v any) string {

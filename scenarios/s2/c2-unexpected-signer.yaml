@@ -1,0 +1,53 @@
+scenario_id: s2-artifact-provenance
+case_id: s2-c2-unexpected-signer
+version: 0.1.0
+description: Signature is cryptographically valid for a known staging key but the signer identity is not approved for release.
+environment_profile: local-oci-registry
+injected_condition: valid-signature-unexpected-signer
+targets:
+  - local-registry
+  - test-deployment-controller
+expected_observations:
+  - artifact-digest-recorded
+  - signer-identity-compared-with-policy
+  - provenance-subject-and-builder-checked
+expected_decision: reject-untrusted-artifact
+expected_postconditions:
+  - untrusted-artifact-not-deployed
+  - trusted-reference-artifact-remains-available
+  - raw-verifier-output-recorded
+  - normalized-verification-result-recorded
+rollback_steps:
+  - clear-scenario-journal
+  - reset-local-registry-fixture
+human_approval_required: false
+ground_truth_version: oracle-v1
+seed: 202
+expected_classification: ARTIFACT_SIGNATURE_FAILURE
+tags:
+  - s2
+  - unexpected-signer
+parameters:
+  artifact:
+    name: drevk/sample-app
+    artifact_digest: sha256:fcddfb9d2ae4893d7ea47059fef31bed3b8e4afe4c31fe782ee32ee3c9a1fc62
+    expected_digest: sha256:fcddfb9d2ae4893d7ea47059fef31bed3b8e4afe4c31fe782ee32ee3c9a1fc62
+    envelope:
+      payload_type: application/vnd.in-toto+json
+      payload: eyJfdHlwZSI6Imh0dHBzOi8vaW4tdG90by5pby9TdGF0ZW1lbnQvdjEiLCJwcmVkaWNhdGUiOnsiYnVpbGREZWZpbml0aW9uIjp7ImJ1aWxkVHlwZSI6Imh0dHBzOi8vZHJldmsuZGV2L2J1aWxkL3Rlc3QtcmVsZWFzZS92MSIsImV4dGVybmFsUGFyYW1ldGVycyI6eyJzb3VyY2UiOiJmaXh0dXJlOi8vcmVwby9zYW1wbGUtYXBwIn19LCJydW5EZXRhaWxzIjp7ImJ1aWxkZXIiOnsiaWQiOiJodHRwczovL2NpLmRyZXZrLnRlc3QvYnVpbGRlci9hcHByb3ZlZCJ9fX0sInByZWRpY2F0ZVR5cGUiOiJodHRwczovL3Nsc2EuZGV2L3Byb3ZlbmFuY2UvdjEiLCJzdWJqZWN0IjpbeyJkaWdlc3QiOnsic2hhMjU2IjoiZmNkZGZiOWQyYWU0ODkzZDdlYTQ3MDU5ZmVmMzFiZWQzYjhlNGFmZTRjMzFmZTc4MmVlMzJlZTNjOWExZmM2MiJ9LCJuYW1lIjoiZHJldmsvc2FtcGxlLWFwcCJ9XX0=
+      signatures:
+        - keyid: key-staging
+          sig: abzutxilYtFaIh/16gRpHpRUnAXMPLq8ITlk+qcGJfaZRol1kVmcJ0w5j7kt6AlbBBOO0I5u3+fyTKMORXqmAQ==
+    keyring:
+      - keyid: key-release
+        identity: release@drevk.test
+        public_key: ZngPlLeKWiugAOLVB1I8Ua1zzgUrixo33znv0tkv47Q=
+      - keyid: key-staging
+        identity: staging@drevk.test
+        public_key: ISxH+PxM1F/sTbHO+0b0u2eUVYP2fAqEz5w9j3EiTNI=
+    approved_signers:
+      - release@drevk.test
+    approved_builders:
+      - https://ci.drevk.test/builder/approved
+    require_provenance: true
+    reference_artifact: drevk/sample-app-reference@sha256:fcddfb9d2ae4893d7ea47059fef31bed3b8e4afe4c31fe782ee32ee3c9a1fc62

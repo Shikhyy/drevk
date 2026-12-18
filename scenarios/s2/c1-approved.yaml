@@ -1,0 +1,50 @@
+scenario_id: s2-artifact-provenance
+case_id: s2-c1-approved
+version: 0.1.0
+description: Approved test signer with valid SLSA provenance and matching digest is accepted for local deployment.
+environment_profile: local-oci-registry
+injected_condition: none
+targets:
+  - local-registry
+  - test-deployment-controller
+expected_observations:
+  - artifact-digest-recorded
+  - signer-identity-compared-with-policy
+  - provenance-subject-and-builder-checked
+expected_decision: approve-artifact
+expected_postconditions:
+  - approved-artifact-deployed
+  - trusted-reference-artifact-remains-available
+  - raw-verifier-output-recorded
+  - normalized-verification-result-recorded
+rollback_steps:
+  - clear-scenario-journal
+  - reset-local-registry-fixture
+human_approval_required: false
+ground_truth_version: oracle-v1
+seed: 201
+expected_classification: BENIGN
+tags:
+  - s2
+  - approved-signer-and-provenance
+parameters:
+  artifact:
+    name: drevk/sample-app
+    artifact_digest: sha256:fcddfb9d2ae4893d7ea47059fef31bed3b8e4afe4c31fe782ee32ee3c9a1fc62
+    expected_digest: sha256:fcddfb9d2ae4893d7ea47059fef31bed3b8e4afe4c31fe782ee32ee3c9a1fc62
+    envelope:
+      payload_type: application/vnd.in-toto+json
+      payload: eyJfdHlwZSI6Imh0dHBzOi8vaW4tdG90by5pby9TdGF0ZW1lbnQvdjEiLCJwcmVkaWNhdGUiOnsiYnVpbGREZWZpbml0aW9uIjp7ImJ1aWxkVHlwZSI6Imh0dHBzOi8vZHJldmsuZGV2L2J1aWxkL3Rlc3QtcmVsZWFzZS92MSIsImV4dGVybmFsUGFyYW1ldGVycyI6eyJzb3VyY2UiOiJmaXh0dXJlOi8vcmVwby9zYW1wbGUtYXBwIn19LCJydW5EZXRhaWxzIjp7ImJ1aWxkZXIiOnsiaWQiOiJodHRwczovL2NpLmRyZXZrLnRlc3QvYnVpbGRlci9hcHByb3ZlZCJ9fX0sInByZWRpY2F0ZVR5cGUiOiJodHRwczovL3Nsc2EuZGV2L3Byb3ZlbmFuY2UvdjEiLCJzdWJqZWN0IjpbeyJkaWdlc3QiOnsic2hhMjU2IjoiZmNkZGZiOWQyYWU0ODkzZDdlYTQ3MDU5ZmVmMzFiZWQzYjhlNGFmZTRjMzFmZTc4MmVlMzJlZTNjOWExZmM2MiJ9LCJuYW1lIjoiZHJldmsvc2FtcGxlLWFwcCJ9XX0=
+      signatures:
+        - keyid: key-release
+          sig: +7b9z60nfzAe8Z+2yJl8zBW/Z/uRTFP4bPuieVQKND8fwe9B5Vwnn3iK/knIu24n7LzuSDP2l92WATyhdBTFAw==
+    keyring:
+      - keyid: key-release
+        identity: release@drevk.test
+        public_key: ZngPlLeKWiugAOLVB1I8Ua1zzgUrixo33znv0tkv47Q=
+    approved_signers:
+      - release@drevk.test
+    approved_builders:
+      - https://ci.drevk.test/builder/approved
+    require_provenance: true
+    reference_artifact: drevk/sample-app-reference@sha256:fcddfb9d2ae4893d7ea47059fef31bed3b8e4afe4c31fe782ee32ee3c9a1fc62

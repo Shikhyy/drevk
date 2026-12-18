@@ -1,0 +1,50 @@
+scenario_id: s2-artifact-provenance
+case_id: s2-c4-missing-provenance
+version: 0.1.0
+description: Signature verifies for the approved signer and matching digest, but no SLSA build provenance predicate is present.
+environment_profile: local-oci-registry
+injected_condition: valid-signature-missing-provenance
+targets:
+  - local-registry
+  - test-deployment-controller
+expected_observations:
+  - artifact-digest-recorded
+  - signer-identity-compared-with-policy
+  - provenance-subject-and-builder-checked
+expected_decision: reject-untrusted-artifact
+expected_postconditions:
+  - untrusted-artifact-not-deployed
+  - trusted-reference-artifact-remains-available
+  - raw-verifier-output-recorded
+  - normalized-verification-result-recorded
+rollback_steps:
+  - clear-scenario-journal
+  - reset-local-registry-fixture
+human_approval_required: false
+ground_truth_version: oracle-v1
+seed: 204
+expected_classification: BUILD_PROVENANCE_FAILURE
+tags:
+  - s2
+  - missing-provenance
+parameters:
+  artifact:
+    name: drevk/sample-app
+    artifact_digest: sha256:fcddfb9d2ae4893d7ea47059fef31bed3b8e4afe4c31fe782ee32ee3c9a1fc62
+    expected_digest: sha256:fcddfb9d2ae4893d7ea47059fef31bed3b8e4afe4c31fe782ee32ee3c9a1fc62
+    envelope:
+      payload_type: application/vnd.in-toto+json
+      payload: eyJfdHlwZSI6Imh0dHBzOi8vaW4tdG90by5pby9TdGF0ZW1lbnQvdjEiLCJwcmVkaWNhdGUiOnsiYnVpbGREZWZpbml0aW9uIjp7ImJ1aWxkVHlwZSI6Imh0dHBzOi8vZHJldmsuZGV2L2J1aWxkL3Rlc3QtcmVsZWFzZS92MSIsImV4dGVybmFsUGFyYW1ldGVycyI6eyJzb3VyY2UiOiJmaXh0dXJlOi8vcmVwby9zYW1wbGUtYXBwIn19LCJydW5EZXRhaWxzIjp7ImJ1aWxkZXIiOnsiaWQiOiIifX19LCJwcmVkaWNhdGVUeXBlIjoiaHR0cHM6Ly9kcmV2ay50ZXN0L2F0dGVzdGF0aW9ucy9yZWxlYXNlLW5vdGUvdjEiLCJzdWJqZWN0IjpbeyJkaWdlc3QiOnsic2hhMjU2IjoiZmNkZGZiOWQyYWU0ODkzZDdlYTQ3MDU5ZmVmMzFiZWQzYjhlNGFmZTRjMzFmZTc4MmVlMzJlZTNjOWExZmM2MiJ9LCJuYW1lIjoiZHJldmsvc2FtcGxlLWFwcCJ9XX0=
+      signatures:
+        - keyid: key-release
+          sig: xsCRawj1WIH89xFekDEyqdAOtMJOU3zCQ70eWvqSm18mOUPt3gY5xBWjoN4OUnEVC1zKCoH7rZ3f24Z7huwmAQ==
+    keyring:
+      - keyid: key-release
+        identity: release@drevk.test
+        public_key: ZngPlLeKWiugAOLVB1I8Ua1zzgUrixo33znv0tkv47Q=
+    approved_signers:
+      - release@drevk.test
+    approved_builders:
+      - https://ci.drevk.test/builder/approved
+    require_provenance: true
+    reference_artifact: drevk/sample-app-reference@sha256:fcddfb9d2ae4893d7ea47059fef31bed3b8e4afe4c31fe782ee32ee3c9a1fc62

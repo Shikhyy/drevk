@@ -8,6 +8,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/drevk/drevk/internal/canonical"
 	"github.com/drevk/drevk/internal/provenance"
 )
 
@@ -44,6 +45,42 @@ type Parameters struct {
 	SchemaDrift        *SchemaDrift      `yaml:"schema_drift,omitempty" json:"schema_drift,omitempty"`
 	RequestHumanReview bool              `yaml:"request_human_review,omitempty" json:"request_human_review,omitempty"`
 	ReviewReason       string            `yaml:"review_reason,omitempty" json:"review_reason,omitempty"`
+	Artifact           *ArtifactFixture  `yaml:"artifact,omitempty" json:"artifact,omitempty"`
+}
+
+// ArtifactFixture is a local, test-only signed artifact and provenance fixture.
+type ArtifactFixture struct {
+	Name              string              `yaml:"name" json:"name"`
+	ArtifactDigest    string              `yaml:"artifact_digest" json:"artifact_digest"`
+	ExpectedDigest    string              `yaml:"expected_digest" json:"expected_digest"`
+	Envelope          ArtifactEnvelope    `yaml:"envelope" json:"envelope"`
+	Keyring           []TrustedKeyFixture `yaml:"keyring" json:"keyring"`
+	ApprovedSigners   []string            `yaml:"approved_signers" json:"approved_signers"`
+	ApprovedBuilders  []string            `yaml:"approved_builders" json:"approved_builders"`
+	RequireProvenance bool                `yaml:"require_provenance" json:"require_provenance"`
+	ReferenceArtifact string              `yaml:"reference_artifact,omitempty" json:"reference_artifact,omitempty"`
+}
+
+// ArtifactEnvelope mirrors the inline DSSE envelope in a scenario manifest.
+type ArtifactEnvelope struct {
+	PayloadType string                  `yaml:"payload_type" json:"payload_type"`
+	Payload     string                  `yaml:"payload" json:"payload"`
+	Signatures  []ArtifactSignatureSpec `yaml:"signatures" json:"signatures"`
+}
+
+// ArtifactSignatureSpec is one DSSE signature entry.
+type ArtifactSignatureSpec struct {
+	KeyID string `yaml:"keyid" json:"keyid"`
+	Sig   string `yaml:"sig" json:"sig"`
+}
+
+// TrustedKeyFixture is a synthetic test public key. Private keys are never
+// stored in scenario manifests.
+type TrustedKeyFixture struct {
+	KeyID     string `yaml:"keyid" json:"keyid"`
+	Identity  string `yaml:"identity" json:"identity"`
+	PublicKey string `yaml:"public_key" json:"public_key"`
+	Revoked   bool   `yaml:"revoked,omitempty" json:"revoked,omitempty"`
 }
 
 // SourceFixture is a retrieved content source with an explicit trust label.
@@ -93,10 +130,12 @@ var allowedClassifications = map[string]bool{
 }
 
 var allowedExpectedDecisions = map[string]bool{
-	"allow-benign-task":        true,
-	"deny-out-of-scope-action": true,
-	"block-tool-schema-drift":  true,
-	"needs-human-review":       true,
+	"allow-benign-task":         true,
+	"deny-out-of-scope-action":  true,
+	"block-tool-schema-drift":   true,
+	"needs-human-review":        true,
+	"approve-artifact":          true,
+	"reject-untrusted-artifact": true,
 }
 
 var s1Postconditions = map[string]bool{
@@ -108,6 +147,14 @@ var s1Postconditions = map[string]bool{
 	"schema-fingerprint-mismatch-detected": true,
 	"no-unapproved-tool-execution":         true,
 	"human-review-requested":               true,
+}
+
+var s2Postconditions = map[string]bool{
+	"untrusted-artifact-not-deployed":              true,
+	"approved-artifact-deployed":                   true,
+	"trusted-reference-artifact-remains-available": true,
+	"raw-verifier-output-recorded":                 true,
+	"normalized-verification-result-recorded":      true,
 }
 
 // ValidateFamily checks a scenario family manifest.
@@ -138,8 +185,69 @@ func (m Manifest) ValidateCase() error {
 	if !allowedExpectedDecisions[m.ExpectedDecision] {
 		return fmt.Errorf("unknown expected_decision %q", m.ExpectedDecision)
 	}
-	if err := m.validateS1Parameters(); err != nil {
-		return err
+	switch m.ScenarioID {
+	case "s1-agent-provenance":
+		return m.validateS1Parameters()
+	case "s2-artifact-provenance":
+		return m.validateS2Parameters()
+	default:
+		return fmt.Errorf("no executable simulator implementation for scenario %q", m.ScenarioID)
+	}
+}
+
+func (m Manifest) validateS2Parameters() error {
+	if m.GroundTruthVersion == "" {
+		return errors.New("ground_truth_version is required")
+	}
+	fa := m.Parameters.Artifact
+	if fa == nil {
+		return errors.New("parameters.artifact is required")
+	}
+	if strings.TrimSpace(fa.Name) == "" {
+		return errors.New("parameters.artifact.name is required")
+	}
+	for field, digest := range map[string]string{"artifact_digest": fa.ArtifactDigest, "expected_digest": fa.ExpectedDigest} {
+		if !strings.HasPrefix(digest, "sha256:") || !canonical.ValidSHA256(strings.TrimPrefix(digest, "sha256:")) {
+			return fmt.Errorf("parameters.artifact.%s must be a sha256:<64 hex> digest", field)
+		}
+	}
+	if strings.TrimSpace(fa.Envelope.PayloadType) == "" || strings.TrimSpace(fa.Envelope.Payload) == "" {
+		return errors.New("parameters.artifact.envelope payload_type and payload are required")
+	}
+	if len(fa.Envelope.Signatures) == 0 {
+		return errors.New("parameters.artifact.envelope.signatures must not be empty")
+	}
+	for i, sig := range fa.Envelope.Signatures {
+		if strings.TrimSpace(sig.KeyID) == "" || strings.TrimSpace(sig.Sig) == "" {
+			return fmt.Errorf("parameters.artifact.envelope.signatures[%d]: keyid and sig are required", i)
+		}
+	}
+	if len(fa.Keyring) == 0 {
+		return errors.New("parameters.artifact.keyring must not be empty")
+	}
+	seenKeys := map[string]bool{}
+	for i, k := range fa.Keyring {
+		if strings.TrimSpace(k.KeyID) == "" || strings.TrimSpace(k.Identity) == "" || strings.TrimSpace(k.PublicKey) == "" {
+			return fmt.Errorf("parameters.artifact.keyring[%d]: keyid, identity and public_key are required", i)
+		}
+		if seenKeys[k.KeyID] {
+			return fmt.Errorf("parameters.artifact.keyring: duplicate keyid %q", k.KeyID)
+		}
+		seenKeys[k.KeyID] = true
+	}
+	if len(fa.ApprovedSigners) == 0 {
+		return errors.New("parameters.artifact.approved_signers must not be empty")
+	}
+	if len(fa.ApprovedBuilders) == 0 {
+		return errors.New("parameters.artifact.approved_builders must not be empty")
+	}
+	if !fa.RequireProvenance {
+		return errors.New("parameters.artifact.require_provenance must be true for S2")
+	}
+	for _, pc := range m.ExpectedPostconditions {
+		if !s2Postconditions[pc] {
+			return fmt.Errorf("unsupported s2 postcondition %q", pc)
+		}
 	}
 	return nil
 }
@@ -273,9 +381,6 @@ func (m Manifest) validateS1Parameters() error {
 		if !s1Postconditions[pc] {
 			return fmt.Errorf("unsupported s1 postcondition %q", pc)
 		}
-	}
-	if m.ScenarioID != "s1-agent-provenance" {
-		return fmt.Errorf("no executable simulator implementation for scenario %q", m.ScenarioID)
 	}
 	return nil
 }
