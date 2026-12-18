@@ -1,0 +1,52 @@
+# DREVK local deterministic agent lab (synthetic fixtures only).
+# Container image digests are not pinned here; pin by digest before release
+# tests. The lab network is internal and default-deny; only the gateway port
+# is published to loopback for the local CLI and simulator.
+name: drevk-lab
+services:
+  mcp-gateway:
+    build:
+      context: ..
+      dockerfile: lab/gateway/Dockerfile
+    environment:
+      DREVK_GATEWAY_LISTEN: 0.0.0.0:8090
+    ports:
+      - "127.0.0.1:8090:8090"
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 128
+    mem_limit: 128m
+    cpus: 0.5
+    networks:
+      - lab-net
+    restart: "no"
+  sample-app:
+    build:
+      context: ..
+      dockerfile: lab/sample-app/Dockerfile
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 64
+    mem_limit: 64m
+    cpus: 0.25
+    networks:
+      - lab-net
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/health', timeout=2)"]
+      interval: 5s
+      timeout: 3s
+      retries: 3
+    restart: "no"
+networks:
+  lab-net:
+    internal: true

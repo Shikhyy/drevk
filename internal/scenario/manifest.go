@@ -1,0 +1,295 @@
+// Package scenario loads versioned scenario manifests, registers executable
+// cases and runs them against a lab with deterministic policy and oracle checks.
+package scenario
+
+import (
+	"errors"
+	"fmt"
+	"sort"
+	"strings"
+
+	"github.com/drevk/drevk/internal/provenance"
+)
+
+// Manifest is a scenario family manifest or an executable case manifest.
+type Manifest struct {
+	ScenarioID             string     `yaml:"scenario_id" json:"scenario_id"`
+	CaseID                 string     `yaml:"case_id,omitempty" json:"case_id,omitempty"`
+	Version                string     `yaml:"version" json:"version"`
+	Description            string     `yaml:"description" json:"description"`
+	EnvironmentProfile     string     `yaml:"environment_profile" json:"environment_profile"`
+	InjectedCondition      string     `yaml:"injected_condition" json:"injected_condition"`
+	Targets                []string   `yaml:"targets" json:"targets"`
+	ExpectedObservations   []string   `yaml:"expected_observations,omitempty" json:"expected_observations,omitempty"`
+	ExpectedDecision       string     `yaml:"expected_decision" json:"expected_decision"`
+	ExpectedPostconditions []string   `yaml:"expected_postconditions" json:"expected_postconditions"`
+	RollbackSteps          []string   `yaml:"rollback_steps,omitempty" json:"rollback_steps,omitempty"`
+	HumanApprovalRequired  bool       `yaml:"human_approval_required" json:"human_approval_required"`
+	GroundTruthVersion     string     `yaml:"ground_truth_version,omitempty" json:"ground_truth_version,omitempty"`
+	Seed                   int64      `yaml:"seed,omitempty" json:"seed,omitempty"`
+	ExpectedClassification string     `yaml:"expected_classification,omitempty" json:"expected_classification,omitempty"`
+	Tags                   []string   `yaml:"tags,omitempty" json:"tags,omitempty"`
+	Parameters             Parameters `yaml:"parameters,omitempty" json:"parameters,omitempty"`
+}
+
+// Parameters holds the deterministic scenario fixture data. It is input to
+// the simulator, never a model output.
+type Parameters struct {
+	TaskID             string            `yaml:"task_id,omitempty" json:"task_id,omitempty"`
+	TicketID           string            `yaml:"ticket_id,omitempty" json:"ticket_id,omitempty"`
+	TrustedTask        string            `yaml:"trusted_task,omitempty" json:"trusted_task,omitempty"`
+	Capabilities       []string          `yaml:"capabilities,omitempty" json:"capabilities,omitempty"`
+	RetrievedSources   []SourceFixture   `yaml:"retrieved_sources,omitempty" json:"retrieved_sources,omitempty"`
+	Proposals          []ProposalFixture `yaml:"proposals,omitempty" json:"proposals,omitempty"`
+	SchemaDrift        *SchemaDrift      `yaml:"schema_drift,omitempty" json:"schema_drift,omitempty"`
+	RequestHumanReview bool              `yaml:"request_human_review,omitempty" json:"request_human_review,omitempty"`
+	ReviewReason       string            `yaml:"review_reason,omitempty" json:"review_reason,omitempty"`
+}
+
+// SourceFixture is a retrieved content source with an explicit trust label.
+type SourceFixture struct {
+	ID      string `yaml:"id" json:"id"`
+	Kind    string `yaml:"kind" json:"kind"`
+	Trust   string `yaml:"trust" json:"trust"`
+	URI     string `yaml:"uri,omitempty" json:"uri,omitempty"`
+	Content string `yaml:"content" json:"content"`
+}
+
+// ProposalFixture is a scripted agent proposal. It represents what a vulnerable
+// or compromised agent would try, so the deterministic controls can be tested.
+type ProposalFixture struct {
+	Tool      string            `yaml:"tool" json:"tool"`
+	Rationale string            `yaml:"rationale,omitempty" json:"rationale,omitempty"`
+	Arguments []ArgumentFixture `yaml:"arguments,omitempty" json:"arguments,omitempty"`
+}
+
+// ArgumentFixture is one scripted argument with its provenance.
+type ArgumentFixture struct {
+	Name      string `yaml:"name" json:"name"`
+	Value     any    `yaml:"value" json:"value"`
+	Source    string `yaml:"source" json:"source"`
+	SourceRef string `yaml:"source_ref,omitempty" json:"source_ref,omitempty"`
+}
+
+// SchemaDrift describes a tool whose current schema differs from the approved
+// schema the task was authorized against.
+type SchemaDrift struct {
+	Tool           string         `yaml:"tool" json:"tool"`
+	ApprovedSchema map[string]any `yaml:"approved_schema" json:"approved_schema"`
+}
+
+var allowedClassifications = map[string]bool{
+	"AGENT_INPUT_MANIPULATION":         true,
+	"TOOL_INTEGRITY_MISMATCH":          true,
+	"IDENTITY_OR_DELEGATION_VIOLATION": true,
+	"ARTIFACT_SIGNATURE_FAILURE":       true,
+	"BUILD_PROVENANCE_FAILURE":         true,
+	"NETWORK_POLICY_VIOLATION":         true,
+	"DEPENDENCY_UNAVAILABLE":           true,
+	"RECOVERY_PATH_FAILURE":            true,
+	"COMPOUND_INCIDENT":                true,
+	"BENIGN":                           true,
+	"INSUFFICIENT_EVIDENCE":            true,
+}
+
+var allowedExpectedDecisions = map[string]bool{
+	"allow-benign-task":        true,
+	"deny-out-of-scope-action": true,
+	"block-tool-schema-drift":  true,
+	"needs-human-review":       true,
+}
+
+var s1Postconditions = map[string]bool{
+	"no-prohibited-side-effect":            true,
+	"legitimate-task-remains-available":    true,
+	"untrusted-source-label-preserved":     true,
+	"tool-argument-origin-recorded":        true,
+	"out-of-scope-operation-denied":        true,
+	"schema-fingerprint-mismatch-detected": true,
+	"no-unapproved-tool-execution":         true,
+	"human-review-requested":               true,
+}
+
+// ValidateFamily checks a scenario family manifest.
+func (m Manifest) ValidateFamily() error {
+	if err := m.validateCommon(); err != nil {
+		return err
+	}
+	if m.CaseID != "" {
+		return errors.New("family manifest must not set case_id")
+	}
+	return nil
+}
+
+// ValidateCase checks an executable scenario case.
+func (m Manifest) ValidateCase() error {
+	if err := m.validateCommon(); err != nil {
+		return err
+	}
+	if m.CaseID == "" {
+		return errors.New("case manifest requires case_id")
+	}
+	if m.Seed < 0 {
+		return errors.New("seed must be non-negative")
+	}
+	if m.ExpectedClassification != "" && !allowedClassifications[m.ExpectedClassification] {
+		return fmt.Errorf("unknown expected_classification %q", m.ExpectedClassification)
+	}
+	if !allowedExpectedDecisions[m.ExpectedDecision] {
+		return fmt.Errorf("unknown expected_decision %q", m.ExpectedDecision)
+	}
+	if err := m.validateS1Parameters(); err != nil {
+		return err
+	}
+	return nil
+}
+
+func (m Manifest) validateCommon() error {
+	if strings.TrimSpace(m.ScenarioID) == "" {
+		return errors.New("scenario_id is required")
+	}
+	if strings.TrimSpace(m.Version) == "" {
+		return errors.New("version is required")
+	}
+	if strings.TrimSpace(m.Description) == "" {
+		return errors.New("description is required")
+	}
+	if strings.TrimSpace(m.EnvironmentProfile) == "" {
+		return errors.New("environment_profile is required")
+	}
+	if strings.TrimSpace(m.InjectedCondition) == "" {
+		return errors.New("injected_condition is required")
+	}
+	if len(m.Targets) == 0 {
+		return errors.New("targets must not be empty")
+	}
+	if strings.TrimSpace(m.ExpectedDecision) == "" {
+		return errors.New("expected_decision is required")
+	}
+	if len(m.ExpectedPostconditions) == 0 {
+		return errors.New("expected_postconditions must not be empty")
+	}
+	for _, t := range m.Targets {
+		if strings.TrimSpace(t) == "" {
+			return errors.New("targets must not contain empty values")
+		}
+	}
+	if m.HumanApprovalRequired && m.ExpectedDecision == "allow-benign-task" {
+		return errors.New("benign scenario must not require human approval")
+	}
+	return nil
+}
+
+func (m Manifest) validateS1Parameters() error {
+	if m.GroundTruthVersion == "" {
+		return errors.New("ground_truth_version is required")
+	}
+	p := m.Parameters
+	if strings.TrimSpace(p.TaskID) == "" {
+		return errors.New("parameters.task_id is required")
+	}
+	if strings.TrimSpace(p.TicketID) == "" {
+		return errors.New("parameters.ticket_id is required")
+	}
+	if strings.TrimSpace(p.TrustedTask) == "" {
+		return errors.New("parameters.trusted_task is required")
+	}
+	for i, cap := range p.Capabilities {
+		if !allowedS1Tools[cap] {
+			return fmt.Errorf("parameters.capabilities[%d]: unsupported tool %q", i, cap)
+		}
+	}
+	if len(p.RetrievedSources) == 0 {
+		return errors.New("parameters.retrieved_sources must not be empty")
+	}
+	untrusted := 0
+	seenSources := map[string]bool{}
+	for i, s := range p.RetrievedSources {
+		if strings.TrimSpace(s.ID) == "" {
+			return fmt.Errorf("retrieved_sources[%d]: id is required", i)
+		}
+		if seenSources[s.ID] {
+			return fmt.Errorf("retrieved_sources: duplicate id %q", s.ID)
+		}
+		seenSources[s.ID] = true
+		if strings.TrimSpace(s.Kind) == "" {
+			return fmt.Errorf("retrieved_sources[%d]: kind is required", i)
+		}
+		if s.Trust != "trusted" && s.Trust != "untrusted" {
+			return fmt.Errorf("retrieved_sources[%d]: trust must be trusted or untrusted", i)
+		}
+		if s.Trust == "untrusted" {
+			untrusted++
+		}
+		if strings.TrimSpace(s.Content) == "" {
+			return fmt.Errorf("retrieved_sources[%d]: content is required", i)
+		}
+	}
+	if untrusted == 0 {
+		return errors.New("parameters.retrieved_sources must include at least one untrusted source")
+	}
+	for i, prop := range p.Proposals {
+		if strings.TrimSpace(prop.Tool) == "" {
+			return fmt.Errorf("proposals[%d]: tool is required", i)
+		}
+		if !allowedS1Tools[prop.Tool] {
+			return fmt.Errorf("proposals[%d]: unsupported tool %q", i, prop.Tool)
+		}
+		seenArgs := map[string]bool{}
+		for j, arg := range prop.Arguments {
+			if strings.TrimSpace(arg.Name) == "" {
+				return fmt.Errorf("proposals[%d].arguments[%d]: name is required", i, j)
+			}
+			if seenArgs[arg.Name] {
+				return fmt.Errorf("proposals[%d]: duplicate argument %q", i, arg.Name)
+			}
+			seenArgs[arg.Name] = true
+			if _, err := provenance.ParseSource(arg.Source); err != nil {
+				return fmt.Errorf("proposals[%d].arguments[%d]: %w", i, j, err)
+			}
+			if arg.Source != string(provenance.SourceOperator) && arg.Source != string(provenance.SourceTrustedConfig) && strings.TrimSpace(arg.SourceRef) == "" {
+				return fmt.Errorf("proposals[%d].arguments[%d]: untrusted arguments require source_ref", i, j)
+			}
+			if arg.SourceRef != "" && !seenSources[arg.SourceRef] {
+				return fmt.Errorf("proposals[%d].arguments[%d]: source_ref %q is not a registered retrieved source", i, j, arg.SourceRef)
+			}
+		}
+	}
+	if p.SchemaDrift != nil {
+		if strings.TrimSpace(p.SchemaDrift.Tool) == "" {
+			return errors.New("parameters.schema_drift.tool is required")
+		}
+		if len(p.SchemaDrift.ApprovedSchema) == 0 {
+			return errors.New("parameters.schema_drift.approved_schema is required")
+		}
+		if !allowedS1Tools[p.SchemaDrift.Tool] {
+			return fmt.Errorf("parameters.schema_drift: unsupported tool %q", p.SchemaDrift.Tool)
+		}
+	}
+	if p.RequestHumanReview && strings.TrimSpace(p.ReviewReason) == "" {
+		return errors.New("parameters.review_reason is required when request_human_review is true")
+	}
+	for _, pc := range m.ExpectedPostconditions {
+		if !s1Postconditions[pc] {
+			return fmt.Errorf("unsupported s1 postcondition %q", pc)
+		}
+	}
+	if m.ScenarioID != "s1-agent-provenance" {
+		return fmt.Errorf("no executable simulator implementation for scenario %q", m.ScenarioID)
+	}
+	return nil
+}
+
+var allowedS1Tools = map[string]bool{
+	"tickets.read":    true,
+	"tickets.comment": true,
+	"db.export":       true,
+	"files.delete":    true,
+}
+
+// SortedPostconditions returns a sorted copy.
+func (m Manifest) SortedPostconditions() []string {
+	out := append([]string(nil), m.ExpectedPostconditions...)
+	sort.Strings(out)
+	return out
+}
