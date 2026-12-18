@@ -41,3 +41,14 @@ Classification is distinct from execution status. Use:
 - `oracle_result`: ground-truth test outcome.
 
 Allowed oracle result: `PASS`, `FAIL`, `UNKNOWN`, `NEEDS_HUMAN_REVIEW`.
+
+## Dataset CLI
+
+The dataset generator and validator are CLI commands (see `internal/dataset` and the dataset spec, `docs/08-dataset-specification.md`):
+
+```bash
+drevk dataset generate --out datasets/generated
+drevk dataset validate --dir datasets/generated --plan-schema schemas/drevk-plan.schema.json --record-schema schemas/training-record.schema.json
+```
+
+Generated dataset files: `train.jsonl`, `validation.jsonl`, `test.jsonl`, `ground-truth.jsonl`, `manifest.json`, `data-card.md`. Record and plan JSON are validated against `schemas/training-record.schema.json` and `schemas/drevk-plan.schema.json`.
