@@ -14,7 +14,15 @@ The local deterministic dataset generator lives in `internal/dataset` (CLI: `dre
 - Splits by near-duplicate scenario template key (deterministic hash ordering, 70/15/15). The test split is sealed and must not be uploaded to training/adaptation.
 - Writes byte-identical outputs for identical inputs (verified by reproducibility test).
 
-Current row count: 17 (13 train, 2 validation, 2 test). The illustrative 2,400-row target is not met; see Known limitations in the generated data card.
+Current row count: 17 (13 train, 2 validation, 2 test). The illustrative 2,400-row target is not met.
+
+### Known limitations (current implementation)
+
+- 4 of 21 scenario cases are excluded because their deterministic oracle result is FAIL (s4-c2-shared-dependency-path, s4-c3-data-integrity-mismatch, s4-c4-invalid-recovery-provenance, s4-c6-policy-network-timing-breach); they are recorded in `manifest.skipped_cases`.
+- Runs used the in-process embedded deterministic lab; Docker Compose runtime isolation, the Cosign CLI and OPA were not exercised.
+- All data is synthetic; no production infrastructure, customer data or external targets were used.
+- The final test split is sealed: it must not be uploaded to training/adaptation, Invent, Adaptive Data or AutoScientist.
+- A final dataset licence has not been selected; see `datasets/SOURCES.md` and `LICENSE-NOTE.md` before redistribution.
 
 ## Dataset versions
 
@@ -38,6 +46,8 @@ A reasonable initial experiment is approximately 2,400 examples. Illustrative di
 | Total | 2,400 |
 
 These are targets, not existing rows. Reduce the target if labels cannot be validated. Adaption's documented SFT minimum and current supported models must be checked before launch.
+
+Feasibility note: the target of ~2,400 rows requires about 1,223 additional scenario templates beyond the 21 current cases. Each new template needs a scenario manifest, simulator events, a deterministic plan template, and an oracle case; that work is deferred to a separate scenario-expansion milestone. Rows are only emitted for cases whose oracle result is PASS or NEEDS_HUMAN_REVIEW with all assertions passed.
 
 ## Authoritative label generation
 

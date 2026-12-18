@@ -34,3 +34,7 @@ drevk dataset validate --dir datasets/generated --plan-schema schemas/drevk-plan
 The `test` split is sealed: keep it out of training, prompt tuning, Invent, Adaptive Data and AutoScientist.
 
 Do not commit `train.jsonl`, `validation.jsonl` or `test.jsonl` until you have checked for secrets, licences and privacy. The final test set should be private/sealed during development.
+
+## Adaption integration status
+
+The full Adaption workflow (seed dataset via Invent, upload `train.jsonl`, Adaptive Data, base baseline, AutoScientist recommendation) is documented in `setup/ADAPTION-TRAINING-RUNBOOK.md`. No credit-consuming Adaption step has been run; every such step requires explicit user approval with cost estimates first.

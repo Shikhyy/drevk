@@ -69,6 +69,8 @@ Exit: another developer can install and run one supported scenario using docs.
 Deliver: GitHub repository, model card, Hugging Face artifact, Kaggle notebook, benchmark release and demo.
 Exit: licences, reproducibility, security review and release checklist complete.
 
+Status (December 2026): M0–M3 are implemented locally (simulator, scenarios, dataset generator/validator with 17 rows, sealed test split, `drevk dataset generate|validate`). M4 (Adaption experiment) is not yet run.
+
 ## Scope rule
 
 A new integration is not accepted into MVP unless it directly supports one of the four scenarios or is required for training/evaluation. Put all other integrations in `docs/ROADMAP.md`.

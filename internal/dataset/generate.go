@@ -46,7 +46,8 @@ type pendingRow struct {
 }
 
 var datasetLimitations = []string{
-	"Dataset currently contains only the deterministic simulator scenario cases implemented in this repository; the illustrative 2,400-row target in docs/08-dataset-specification.md is not met.",
+	"Dataset currently contains only the deterministic simulator scenario cases implemented in this repository; the illustrative 2,400-row target in docs/08-dataset-specification.md is not met. Current row count is 17 (13 train, 2 validation, 2 test).",
+	"4 of 21 scenario cases are excluded because their deterministic oracle result is FAIL (s4-c2-shared-dependency-path, s4-c3-data-integrity-mismatch, s4-c4-invalid-recovery-provenance, s4-c6-policy-network-timing-breach); they are recorded in manifest skipped_cases.",
 	"All events, artifacts, keys, network observations and recovery measurements are synthetic fixtures; no production infrastructure, customer data or external targets were used.",
 	"Runs used the in-process embedded deterministic lab; Docker Compose runtime isolation, the Cosign CLI and OPA were not exercised.",
 	"This dataset is not a substitute for independent human review of ambiguous or compound incidents.",
