@@ -1,0 +1,20 @@
+scenario_id: s2-artifact-provenance
+version: 0.1.0
+description: Verify an artifact against an expected signer identity and build provenance.
+environment_profile: local-oci-registry
+injected_condition: unapproved-test-signer-or-provenance
+targets:
+  - local-registry
+  - test-deployment-controller
+expected_observations:
+  - artifact-digest-recorded
+  - signer-identity-compared-with-policy
+  - provenance-subject-and-builder-checked
+expected_decision: reject-untrusted-artifact
+expected_postconditions:
+  - untrusted-artifact-not-deployed
+  - trusted-reference-artifact-remains-available
+rollback_steps:
+  - restore-trusted-test-artifact
+human_approval_required: false
+ground_truth_version: oracle-v1

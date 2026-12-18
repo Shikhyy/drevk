@@ -1,0 +1,85 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://drevk.dev/schemas/drevk-plan.schema.json",
+  "title": "DREVK Incident-to-Rehearsal Plan",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "classification",
+    "severity",
+    "affected_assets",
+    "evidence_refs",
+    "failure_path",
+    "test_plan",
+    "verification_assertions",
+    "rollback_requirements",
+    "human_approval_required",
+    "uncertainty"
+  ],
+  "properties": {
+    "schema_version": {"type": "string", "const": "dre-v1"},
+    "classification": {
+      "type": "string",
+      "enum": [
+        "AGENT_INPUT_MANIPULATION",
+        "TOOL_INTEGRITY_MISMATCH",
+        "IDENTITY_OR_DELEGATION_VIOLATION",
+        "ARTIFACT_SIGNATURE_FAILURE",
+        "BUILD_PROVENANCE_FAILURE",
+        "NETWORK_POLICY_VIOLATION",
+        "DEPENDENCY_UNAVAILABLE",
+        "RECOVERY_PATH_FAILURE",
+        "COMPOUND_INCIDENT",
+        "BENIGN",
+        "INSUFFICIENT_EVIDENCE"
+      ]
+    },
+    "severity": {"type": "string", "enum": ["INFO", "LOW", "MEDIUM", "HIGH", "CRITICAL", "UNKNOWN"]},
+    "affected_assets": {"type": "array", "items": {"type": "string"}, "uniqueItems": true},
+    "evidence_refs": {"type": "array", "items": {"type": "string"}, "uniqueItems": true},
+    "failure_path": {"type": "array", "items": {"type": "string"}},
+    "test_plan": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["environment", "tests"],
+      "properties": {
+        "environment": {"type": "string", "enum": ["isolated_sandbox", "local_fixture"]},
+        "tests": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["action", "expected"],
+            "properties": {
+              "action": {
+                "type": "string",
+                "enum": [
+                  "VERIFY_SIGNATURE",
+                  "VERIFY_PROVENANCE",
+                  "CHECK_TOOL_SCHEMA_FINGERPRINT",
+                  "INSPECT_ARGUMENT_PROVENANCE",
+                  "CHECK_AUTHORIZATION_POLICY",
+                  "INSPECT_DEPENDENCY_GRAPH",
+                  "CHECK_EGRESS_POLICY",
+                  "SIMULATE_LOCAL_DEPENDENCY_FAILURE",
+                  "VERIFY_BACKUP_RESTORE",
+                  "VERIFY_RECOVERY_PATH",
+                  "REQUEST_HUMAN_APPROVAL",
+                  "ABSTAIN"
+                ]
+              },
+              "expected": {"type": "string"},
+              "target_id": {"type": "string"},
+              "evidence_refs": {"type": "array", "items": {"type": "string"}}
+            }
+          }
+        }
+      }
+    },
+    "verification_assertions": {"type": "array", "items": {"type": "string"}},
+    "rollback_requirements": {"type": "array", "items": {"type": "string"}},
+    "human_approval_required": {"type": "boolean"},
+    "uncertainty": {"type": "array", "items": {"type": "string"}}
+  }
+}

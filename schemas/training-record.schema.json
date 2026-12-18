@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "DREVK SFT Training Record",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["prompt", "completion", "case_id", "scenario_family", "scenario_template", "environment_id", "ground_truth_ref"],
+  "properties": {
+    "prompt": {"type": "string", "minLength": 30},
+    "completion": {"type": "string", "minLength": 2},
+    "case_id": {"type": "string"},
+    "scenario_family": {"type": "string"},
+    "scenario_template": {"type": "string"},
+    "environment_id": {"type": "string"},
+    "ground_truth_ref": {"type": "string"}
+  }
+}

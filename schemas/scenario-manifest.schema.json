@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "DREVK Scenario Manifest",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["scenario_id", "version", "description", "environment_profile", "injected_condition", "targets", "expected_decision", "expected_postconditions", "human_approval_required"],
+  "properties": {
+    "scenario_id": {"type": "string"},
+    "version": {"type": "string"},
+    "description": {"type": "string"},
+    "environment_profile": {"type": "string"},
+    "initial_state": {"type": "object"},
+    "injected_condition": {"type": "string"},
+    "targets": {"type": "array", "items": {"type": "string"}},
+    "expected_observations": {"type": "array", "items": {"type": "string"}},
+    "expected_decision": {"type": "string"},
+    "expected_postconditions": {"type": "array", "items": {"type": "string"}},
+    "rollback_steps": {"type": "array", "items": {"type": "string"}},
+    "human_approval_required": {"type": "boolean"},
+    "ground_truth_version": {"type": "string"}
+  }
+}

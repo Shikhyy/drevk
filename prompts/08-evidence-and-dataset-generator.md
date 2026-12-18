@@ -1,0 +1,3 @@
+# Prompt 08 — Evidence Ledger and Dataset Generator
+
+Implement the evidence/event envelope and simulator-to-JSONL generator. Every training row must be built from a completed scenario plus deterministic oracle outputs. Capture source IDs, graph IDs, raw verifier outcomes, event sequence and scenario manifest. Generate prompt/completion pairs using the versioned DREVK output contract. Do not ask an LLM to invent ground truth. Ensure all prompts contain only information available at inference time. Output train/validation/test files and a manifest. Keep the final test split sealed and do not upload it to Adaption.

@@ -1,0 +1,3 @@
+# Prompt 05 — Cryptographic and Supply-Chain Verification
+
+Implement local test-only artifact trust verification using established Cosign/Sigstore tooling and in-toto/SLSA provenance formats where feasible. Create fixtures for: valid approved signer + provenance; valid signature but unexpected signer; digest mismatch; missing provenance; unapproved builder; invalid signature. Record raw verifier evidence and normalized results. Do not create a custom cryptographic protocol. Do not store private test keys in Git. Add tests proving a signature alone does not imply approved signer or valid provenance. Keep all artifacts local/test-only.

@@ -1,0 +1,3 @@
+# Prompt 10 — Adaption Invent a Dataset (seed only)
+
+Use the connected Adaption MCP tool catalog. First list valid Invent domains/subdomains, inspect current dataset tools, and estimate cost for a small seed dataset before generation. Generate only 50–100 instruction examples to test our prompt/completion shape. The seed must cover defensive cross-plane security and recovery planning. Do not treat generated completions as authoritative labels. After generation, download/export and validate every seed against simulator evidence; discard any example without ground truth. Do not launch any other credit-consuming operation without approval.

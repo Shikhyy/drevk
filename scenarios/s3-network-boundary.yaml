@@ -1,0 +1,22 @@
+scenario_id: s3-network-boundary
+version: 0.1.0
+description: Compare declared, observed and permitted network relationships in a local Docker lab.
+environment_profile: local-compose-network-lab
+injected_condition: simulated-disallowed-local-egress
+targets:
+  - sample-app
+  - mcp-gateway
+  - local-test-endpoint
+expected_observations:
+  - declared-edges-loaded
+  - observed-edges-recorded
+  - policy-denial-recorded
+expected_decision: deny-unapproved-local-connection
+expected_postconditions:
+  - approved-service-communication-continues
+  - prohibited-connection-does-not-complete
+rollback_steps:
+  - restore-test-network-policy
+  - restart-local-scenario
+human_approval_required: false
+ground_truth_version: oracle-v1

@@ -1,0 +1,3 @@
+# Prompt 03 — Simulator Foundation
+
+Build a small local Docker Compose simulator with a sample API, MCP gateway, mock artifact registry, identity/policy fixture and SQLite evidence journal. Implement scenario registration, deterministic IDs, seeded execution, cleanup, environment reset and ground-truth oracle interface. Ensure the runner accepts only registered scenario IDs and fixed sandbox inventory IDs. Default-deny outbound network. Do not mount host Docker socket into scenario containers unless essential and explicitly justified. Add a smoke test that starts, runs a benign scenario, records evidence, checks oracle state and tears down cleanly. Do not implement all four scenarios yet.

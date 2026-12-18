@@ -1,0 +1,22 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "providers": {
+    "adaption": {
+      "name": "Adaption",
+      "env": ["ADAPTION_API_KEY"],
+      "package": "@opencode/ai/providers/openai-compatible/responses",
+      "settings": {
+        "baseURL": "https://api.prod.adaptionlabs.ai/api/v1"
+      },
+      "models": {
+        "REPLACE_WITH_MODEL_ID_FROM_ADAPTION_MODELS_PAGE": {
+          "name": "Replace with an available Adaption model"
+        }
+      }
+    }
+  }
+}
+
+// Optional inference-provider configuration only.
+// The Adaption MCP connection for datasets/training is separate.
+// Never commit a real API key. Export ADAPTION_API_KEY in your shell.

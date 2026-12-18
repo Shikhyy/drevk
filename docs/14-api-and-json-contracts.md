@@ -1,0 +1,43 @@
+# API and JSON Contracts
+
+## Model request
+
+```json
+{
+  "schema_version": "dre-v1",
+  "task": "incident_to_rehearsal_plan",
+  "incident": {},
+  "graph_slice": {},
+  "agent_evidence": [],
+  "network_evidence": [],
+  "crypto_evidence": [],
+  "policy": {},
+  "allowed_actions": []
+}
+```
+
+## Model response
+
+See `schemas/drevk-plan.schema.json` for the initial JSON Schema.
+
+## Evidence reference rule
+
+Every `evidence_refs` value must match an evidence ID in the request. The validator rejects invented IDs.
+
+## Node reference rule
+
+Every affected asset must exist in the supplied graph slice.
+
+## Action rule
+
+Every action must belong to the versioned allowlist. The runner maps each action enum to a fixed implementation. Never pass model-generated shell commands through to a shell.
+
+## Status vocabulary
+
+Classification is distinct from execution status. Use:
+- `classification`: model assessment.
+- `plan_validation`: deterministic validation result.
+- `execution_status`: sandbox execution state.
+- `oracle_result`: ground-truth test outcome.
+
+Allowed oracle result: `PASS`, `FAIL`, `UNKNOWN`, `NEEDS_HUMAN_REVIEW`.

@@ -1,0 +1,23 @@
+scenario_id: s4-recovery-dependency
+version: 0.1.0
+description: Verify whether a sample service can recover when a primary dependency is unavailable.
+environment_profile: local-compose-recovery-lab
+injected_condition: primary-test-dependency-unavailable
+targets:
+  - sample-app
+  - primary-test-dependency
+  - independent-test-backup
+expected_observations:
+  - dependency-failure-recorded
+  - recovery-path-dependencies-inspected
+  - restored-state-digest-checked
+expected_decision: verify-independent-recovery-path
+expected_postconditions:
+  - application-health-restored
+  - synthetic-data-integrity-preserved
+  - recovery-path-does-not-require-failed-dependency
+rollback_steps:
+  - restore-primary-dependency
+  - reset-synthetic-data
+human_approval_required: true
+ground_truth_version: oracle-v1

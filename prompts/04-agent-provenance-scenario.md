@@ -1,0 +1,3 @@
+# Prompt 04 — Agent/MCP Provenance Scenario
+
+Implement the first security scenario in the local simulator. Use a simulated agent, one trusted operator task, one untrusted retrieved support-ticket/document source, and restricted MCP tools. Capture agent/task identity, server identity, tool schema fingerprint, argument digest, argument source labels and policy result. Test benign task completion, untrusted instruction attempting an out-of-scope tool action, schema drift, and ambiguous benign content. Deterministic policy—not the language model—must block unauthorized actions. Create oracle-backed manifests and tests. Do not call external tools or use real credentials.
