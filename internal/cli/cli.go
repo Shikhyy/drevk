@@ -41,6 +41,7 @@ Commands:
   report    Summarize a completed run report
   graph     Parse a Docker Compose file into a provenance-preserving graph
   init      Create a local DREVK workspace directory
+  dataset   Generate and validate the simulator dataset
   version   Print version
 
 Run "drevk <command> --help" for command flags.
@@ -71,6 +72,8 @@ func Run(args []string, stdout, stderr io.Writer) int {
 		return runGraph(args[1:], stdout, stderr)
 	case "init":
 		return runInit(args[1:], stdout, stderr)
+	case "dataset":
+		return runDataset(args[1:], stdout, stderr)
 	default:
 		fmt.Fprintf(stderr, "unknown command %q\n\n", args[0])
 		fmt.Fprint(stderr, usageText)

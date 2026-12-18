@@ -4,6 +4,18 @@
 
 Train and evaluate the specialist model on structured, evidence-grounded incident-to-rehearsal tasks.
 
+## Implemented dataset generator (status)
+
+The local deterministic dataset generator lives in `internal/dataset` (CLI: `drevk dataset generate`, validator: `drevk dataset validate`). It:
+
+- Runs every scenario case through the deterministic simulator, using the in-process embedded lab and a fixed logical start time.
+- Keeps only cases whose oracle result is `PASS` or `NEEDS_HUMAN_REVIEW` with all assertions passed. Cases whose oracle returns `FAIL` are skipped and recorded in the manifest (`skipped_cases`).
+- Produces `train.jsonl`, `validation.jsonl`, `test.jsonl`, `ground-truth.jsonl`, `manifest.json`, and `data-card.md` under the output directory.
+- Splits by near-duplicate scenario template key (deterministic hash ordering, 70/15/15). The test split is sealed and must not be uploaded to training/adaptation.
+- Writes byte-identical outputs for identical inputs (verified by reproducibility test).
+
+Current row count: 17 (13 train, 2 validation, 2 test). The illustrative 2,400-row target is not met; see Known limitations in the generated data card.
+
 ## Dataset versions
 
 - `DREVK-TrustTraces-0.1-seed`: small manually reviewed seed examples; not authoritative.
