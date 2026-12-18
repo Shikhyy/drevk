@@ -1,13 +1,14 @@
 package oracle
 
 import (
+	"fmt"
 	"testing"
 
 	"github.com/drevk/drevk/internal/evidence"
 )
 
 func s2Event(seq int, typ string, payload map[string]any) evidence.Event {
-	return evidence.Event{EventType: typ, SequenceNumber: seq, Payload: payload}
+	return evidence.Event{EventID: fmt.Sprintf("evt-%d", seq), EventType: typ, SequenceNumber: seq, Payload: payload}
 }
 
 func s2Input(events []evidence.Event) Input {

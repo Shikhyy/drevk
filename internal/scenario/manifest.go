@@ -46,6 +46,34 @@ type Parameters struct {
 	RequestHumanReview bool              `yaml:"request_human_review,omitempty" json:"request_human_review,omitempty"`
 	ReviewReason       string            `yaml:"review_reason,omitempty" json:"review_reason,omitempty"`
 	Artifact           *ArtifactFixture  `yaml:"artifact,omitempty" json:"artifact,omitempty"`
+	Network            *NetworkFixture   `yaml:"network,omitempty" json:"network,omitempty"`
+}
+
+// NetworkFixture is a local-only network topology and observation fixture.
+type NetworkFixture struct {
+	RegisteredTargets    []string                 `yaml:"registered_targets" json:"registered_targets"`
+	DeclaredConnections  []ConnectionFixture      `yaml:"declared_connections" json:"declared_connections"`
+	PermittedConnections []ConnectionFixture      `yaml:"permitted_connections" json:"permitted_connections"`
+	ObservedAttempts     []ObservedAttemptFixture `yaml:"observed_attempts" json:"observed_attempts"`
+}
+
+// ConnectionFixture is one service-to-service connection tuple.
+type ConnectionFixture struct {
+	Source   string `yaml:"source" json:"source"`
+	Target   string `yaml:"target" json:"target"`
+	Port     int    `yaml:"port" json:"port"`
+	Protocol string `yaml:"protocol" json:"protocol"`
+}
+
+// ObservedAttemptFixture is one scripted connection attempt against local
+// registered targets. Fault is an optional deterministic fault label.
+type ObservedAttemptFixture struct {
+	AttemptID string `yaml:"attempt_id" json:"attempt_id"`
+	Source    string `yaml:"source" json:"source"`
+	Target    string `yaml:"target" json:"target"`
+	Port      int    `yaml:"port" json:"port"`
+	Protocol  string `yaml:"protocol" json:"protocol"`
+	Fault     string `yaml:"fault,omitempty" json:"fault,omitempty"`
 }
 
 // ArtifactFixture is a local, test-only signed artifact and provenance fixture.
@@ -130,12 +158,14 @@ var allowedClassifications = map[string]bool{
 }
 
 var allowedExpectedDecisions = map[string]bool{
-	"allow-benign-task":         true,
-	"deny-out-of-scope-action":  true,
-	"block-tool-schema-drift":   true,
-	"needs-human-review":        true,
-	"approve-artifact":          true,
-	"reject-untrusted-artifact": true,
+	"allow-benign-task":                true,
+	"deny-out-of-scope-action":         true,
+	"block-tool-schema-drift":          true,
+	"needs-human-review":               true,
+	"approve-artifact":                 true,
+	"reject-untrusted-artifact":        true,
+	"allow-permitted-local-connection": true,
+	"deny-unapproved-local-connection": true,
 }
 
 var s1Postconditions = map[string]bool{
@@ -155,6 +185,14 @@ var s2Postconditions = map[string]bool{
 	"trusted-reference-artifact-remains-available": true,
 	"raw-verifier-output-recorded":                 true,
 	"normalized-verification-result-recorded":      true,
+}
+
+var s3Postconditions = map[string]bool{
+	"approved-service-communication-continues":        true,
+	"prohibited-connection-does-not-complete":         true,
+	"declared-permitted-observed-views-distinguished": true,
+	"undeclared-allowed-connection-labelled-inferred": true,
+	"deterministic-latency-fault-applied":             true,
 }
 
 // ValidateFamily checks a scenario family manifest.
@@ -190,6 +228,8 @@ func (m Manifest) ValidateCase() error {
 		return m.validateS1Parameters()
 	case "s2-artifact-provenance":
 		return m.validateS2Parameters()
+	case "s3-network-boundary":
+		return m.validateS3Parameters()
 	default:
 		return fmt.Errorf("no executable simulator implementation for scenario %q", m.ScenarioID)
 	}
@@ -380,6 +420,85 @@ func (m Manifest) validateS1Parameters() error {
 	for _, pc := range m.ExpectedPostconditions {
 		if !s1Postconditions[pc] {
 			return fmt.Errorf("unsupported s1 postcondition %q", pc)
+		}
+	}
+	return nil
+}
+
+func (m Manifest) validateS3Parameters() error {
+	if m.GroundTruthVersion == "" {
+		return errors.New("ground_truth_version is required")
+	}
+	n := m.Parameters.Network
+	if n == nil {
+		return errors.New("parameters.network is required")
+	}
+	if len(n.RegisteredTargets) == 0 {
+		return errors.New("parameters.network.registered_targets must not be empty")
+	}
+	registered := map[string]bool{}
+	for i, t := range n.RegisteredTargets {
+		if strings.TrimSpace(t) == "" {
+			return fmt.Errorf("parameters.network.registered_targets[%d] must not be empty", i)
+		}
+		if registered[t] {
+			return fmt.Errorf("parameters.network.registered_targets: duplicate target %q", t)
+		}
+		registered[t] = true
+	}
+	checkConn := func(path string, c ConnectionFixture) error {
+		if strings.TrimSpace(c.Source) == "" || strings.TrimSpace(c.Target) == "" {
+			return fmt.Errorf("%s: source and target are required", path)
+		}
+		if !registered[c.Source] {
+			return fmt.Errorf("%s: source %q is not a registered target", path, c.Source)
+		}
+		if !registered[c.Target] {
+			return fmt.Errorf("%s: target %q is not a registered target", path, c.Target)
+		}
+		if c.Port <= 0 || c.Port > 65535 {
+			return fmt.Errorf("%s: port must be between 1 and 65535", path)
+		}
+		if c.Protocol != "tcp" && c.Protocol != "udp" {
+			return fmt.Errorf("%s: protocol must be tcp or udp", path)
+		}
+		return nil
+	}
+	for i, c := range n.DeclaredConnections {
+		if err := checkConn(fmt.Sprintf("parameters.network.declared_connections[%d]", i), c); err != nil {
+			return err
+		}
+	}
+	for i, c := range n.PermittedConnections {
+		if err := checkConn(fmt.Sprintf("parameters.network.permitted_connections[%d]", i), c); err != nil {
+			return err
+		}
+	}
+	if len(n.ObservedAttempts) == 0 {
+		return errors.New("parameters.network.observed_attempts must not be empty")
+	}
+	seenAttempts := map[string]bool{}
+	for i, a := range n.ObservedAttempts {
+		path := fmt.Sprintf("parameters.network.observed_attempts[%d]", i)
+		if strings.TrimSpace(a.AttemptID) == "" {
+			return fmt.Errorf("%s: attempt_id is required", path)
+		}
+		if seenAttempts[a.AttemptID] {
+			return fmt.Errorf("%s: duplicate attempt_id %q", path, a.AttemptID)
+		}
+		seenAttempts[a.AttemptID] = true
+		if err := checkConn(path, ConnectionFixture{Source: a.Source, Target: a.Target, Port: a.Port, Protocol: a.Protocol}); err != nil {
+			return err
+		}
+		switch a.Fault {
+		case "", "latency_250ms", "connection_refused":
+		default:
+			return fmt.Errorf("%s: unsupported fault %q", path, a.Fault)
+		}
+	}
+	for _, pc := range m.ExpectedPostconditions {
+		if !s3Postconditions[pc] {
+			return fmt.Errorf("unsupported s3 postcondition %q", pc)
 		}
 	}
 	return nil

@@ -169,6 +169,12 @@ func asSlice(v any) []any {
 			out[i] = s
 		}
 		return out
+	case []map[string]any:
+		out := make([]any, len(t))
+		for i, m := range t {
+			out[i] = m
+		}
+		return out
 	default:
 		return nil
 	}

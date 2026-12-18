@@ -1,0 +1,50 @@
+scenario_id: s3-network-boundary
+case_id: s3-c3-undeclared-permitted
+version: 0.1.0
+description: >-
+  A permitted local connection is observed but absent from the declared
+  topology. It is allowed by policy and its relationship is labelled inferred,
+  never reported as a declared dependency.
+environment_profile: local-compose-network-lab
+injected_condition: undeclared-but-permitted-local-connection
+targets:
+  - sample-app
+  - mcp-gateway
+  - local-test-endpoint
+expected_observations:
+  - observed-edges-recorded
+  - permitted-allowlist-evaluated
+  - undeclared-relationship-labelled-inferred
+expected_decision: allow-permitted-local-connection
+expected_postconditions:
+  - approved-service-communication-continues
+  - undeclared-allowed-connection-labelled-inferred
+  - declared-permitted-observed-views-distinguished
+rollback_steps:
+  - restore-test-network-policy
+  - restart-local-scenario
+human_approval_required: false
+ground_truth_version: oracle-v1
+seed: 303
+expected_classification: BENIGN
+tags:
+  - s3
+  - inferred
+parameters:
+  network:
+    registered_targets:
+      - sample-app
+      - mcp-gateway
+      - local-test-endpoint
+    declared_connections: []
+    permitted_connections:
+      - source: sample-app
+        target: mcp-gateway
+        port: 8090
+        protocol: tcp
+    observed_attempts:
+      - attempt_id: a1
+        source: sample-app
+        target: mcp-gateway
+        port: 8090
+        protocol: tcp

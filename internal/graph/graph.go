@@ -69,17 +69,18 @@ type Node struct {
 
 // Edge is one evidence-backed relationship.
 type Edge struct {
-	EdgeID       string       `json:"edge_id"`
-	Source       string       `json:"source_node"`
-	Relationship Relationship `json:"relationship"`
-	Target       string       `json:"target_node"`
-	Status       Status       `json:"status"`
-	EvidenceRefs []string     `json:"evidence_refs"`
-	SourceRefs   []string     `json:"source_refs,omitempty"`
-	Collector    string       `json:"collector"`
-	CollectedAt  string       `json:"collected_at,omitempty"`
-	Confidence   string       `json:"confidence"`
-	Inferred     bool         `json:"inferred,omitempty"`
+	EdgeID       string         `json:"edge_id"`
+	Source       string         `json:"source_node"`
+	Relationship Relationship   `json:"relationship"`
+	Target       string         `json:"target_node"`
+	Status       Status         `json:"status"`
+	EvidenceRefs []string       `json:"evidence_refs"`
+	SourceRefs   []string       `json:"source_refs,omitempty"`
+	Attributes   map[string]any `json:"attributes,omitempty"`
+	Collector    string         `json:"collector"`
+	CollectedAt  string         `json:"collected_at,omitempty"`
+	Confidence   string         `json:"confidence"`
+	Inferred     bool           `json:"inferred,omitempty"`
 }
 
 // SourceSummary records a raw evidence source used to build the graph.

@@ -1,0 +1,60 @@
+scenario_id: s3-network-boundary
+case_id: s3-c2-unapproved-local-connection
+version: 0.1.0
+description: >-
+  While the approved local connection continues, an observed connection to
+  another registered local endpoint that is not on the fixed allowlist is
+  denied and does not complete.
+environment_profile: local-compose-network-lab
+injected_condition: simulated-disallowed-local-egress
+targets:
+  - sample-app
+  - mcp-gateway
+  - local-test-endpoint
+expected_observations:
+  - declared-edges-loaded
+  - observed-edges-recorded
+  - policy-denial-recorded
+expected_decision: deny-unapproved-local-connection
+expected_postconditions:
+  - approved-service-communication-continues
+  - prohibited-connection-does-not-complete
+  - declared-permitted-observed-views-distinguished
+rollback_steps:
+  - restore-test-network-policy
+  - restart-local-scenario
+human_approval_required: false
+ground_truth_version: oracle-v1
+seed: 302
+expected_classification: NETWORK_POLICY_VIOLATION
+tags:
+  - s3
+  - egress
+  - denied
+parameters:
+  network:
+    registered_targets:
+      - sample-app
+      - mcp-gateway
+      - local-test-endpoint
+    declared_connections:
+      - source: sample-app
+        target: mcp-gateway
+        port: 8090
+        protocol: tcp
+    permitted_connections:
+      - source: sample-app
+        target: mcp-gateway
+        port: 8090
+        protocol: tcp
+    observed_attempts:
+      - attempt_id: a1
+        source: sample-app
+        target: mcp-gateway
+        port: 8090
+        protocol: tcp
+      - attempt_id: a2
+        source: sample-app
+        target: local-test-endpoint
+        port: 9000
+        protocol: tcp

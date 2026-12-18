@@ -71,6 +71,8 @@ func Evaluate(in Input) Result {
 	switch {
 	case strings.HasPrefix(in.ScenarioID, "s2-"):
 		return evaluateS2(in)
+	case strings.HasPrefix(in.ScenarioID, "s3-"):
+		return evaluateS3(in)
 	default:
 		return evaluateS1(in)
 	}

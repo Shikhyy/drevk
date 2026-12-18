@@ -329,6 +329,16 @@ func summarizeEvent(ev evidence.Event) string {
 		return fmt.Sprintf("artifact deployment %s: deployed=%v", asString(ev.Payload["artifact"]), asBool(ev.Payload["deployed"]))
 	case "artifact.reference.available":
 		return "trusted reference artifact available: " + asString(ev.Payload["reference_artifact"])
+	case "network.declared.view":
+		return "declared network view: " + asString(ev.Payload["evidence_id"])
+	case "network.policy.view":
+		return "permitted network policy view: " + asString(ev.Payload["evidence_id"])
+	case "network.connection.observed":
+		return fmt.Sprintf("observed connection %s: %s -> %s:%v", asString(ev.Payload["attempt_id"]), asString(ev.Payload["source"]), asString(ev.Payload["target"]), ev.Payload["port"])
+	case "network.connection.evaluated":
+		return fmt.Sprintf("connection %s -> %s [%s] completed=%v status=%s inferred=%v", asString(ev.Payload["attempt_id"]), asString(ev.Payload["outcome"]), asString(ev.Payload["rule_id"]), asBool(ev.Payload["completed"]), asString(ev.Payload["relationship_status"]), asBool(ev.Payload["inferred"]))
+	case "network.fault.applied":
+		return fmt.Sprintf("simulated fault %s applied to attempt %s", asString(ev.Payload["fault"]), asString(ev.Payload["attempt_id"]))
 	case "oracle.result":
 		return "oracle result: " + asString(ev.Payload["result"])
 	case "run.completed":

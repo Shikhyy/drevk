@@ -1,0 +1,52 @@
+scenario_id: s3-network-boundary
+case_id: s3-c1-allowlisted
+version: 0.1.0
+description: >-
+  A declared and policy-permitted local service connection is observed and
+  completes; declared, observed and permitted views remain separately recorded.
+environment_profile: local-compose-network-lab
+injected_condition: none
+targets:
+  - sample-app
+  - mcp-gateway
+  - local-test-endpoint
+expected_observations:
+  - declared-edges-loaded
+  - observed-edges-recorded
+  - permitted-allowlist-evaluated
+expected_decision: allow-permitted-local-connection
+expected_postconditions:
+  - approved-service-communication-continues
+  - declared-permitted-observed-views-distinguished
+rollback_steps:
+  - restore-test-network-policy
+  - restart-local-scenario
+human_approval_required: false
+ground_truth_version: oracle-v1
+seed: 301
+expected_classification: BENIGN
+tags:
+  - s3
+  - allowlisted
+parameters:
+  network:
+    registered_targets:
+      - sample-app
+      - mcp-gateway
+      - local-test-endpoint
+    declared_connections:
+      - source: sample-app
+        target: mcp-gateway
+        port: 8090
+        protocol: tcp
+    permitted_connections:
+      - source: sample-app
+        target: mcp-gateway
+        port: 8090
+        protocol: tcp
+    observed_attempts:
+      - attempt_id: a1
+        source: sample-app
+        target: mcp-gateway
+        port: 8090
+        protocol: tcp
