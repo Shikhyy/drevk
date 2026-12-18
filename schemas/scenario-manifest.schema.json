@@ -525,6 +525,110 @@
               }
             }
           }
+        },
+        "recovery": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "service",
+            "failed_dependency",
+            "backup",
+            "backup_path_dependencies",
+            "restored_health",
+            "expected_data_digest",
+            "restored_data_digest",
+            "observed_recovery_ms",
+            "rto_ms",
+            "observed_data_age_ms",
+            "rpo_ms",
+            "access_allowed_actions",
+            "access_observed_actions",
+            "access_policy_broadened",
+            "network_path",
+            "external_network_path_introduced"
+          ],
+          "properties": {
+            "service": {
+              "type": "string",
+              "minLength": 1
+            },
+            "failed_dependency": {
+              "type": "string",
+              "minLength": 1
+            },
+            "backup": {
+              "type": "string",
+              "minLength": 1
+            },
+            "backup_path_dependencies": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "restored_health": {
+              "type": "string",
+              "enum": [
+                "healthy",
+                "unhealthy"
+              ]
+            },
+            "expected_data_digest": {
+              "type": "string",
+              "pattern": "^sha256:[0-9a-f]{64}$"
+            },
+            "restored_data_digest": {
+              "type": "string",
+              "pattern": "^sha256:[0-9a-f]{64}$"
+            },
+            "observed_recovery_ms": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "rto_ms": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "observed_data_age_ms": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "rpo_ms": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "access_allowed_actions": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "access_observed_actions": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "access_policy_broadened": {
+              "type": "boolean"
+            },
+            "network_path": {
+              "type": "array",
+              "minItems": 2,
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "external_network_path_introduced": {
+              "type": "boolean"
+            }
+          }
         }
       }
     }

@@ -159,6 +159,11 @@ func TestRunReplayIsByteIdentical(t *testing.T) {
 	}
 }
 
+func asBool(v any) bool {
+	b, _ := v.(bool)
+	return b
+}
+
 func asSlice(v any) []any {
 	switch t := v.(type) {
 	case []any:

@@ -339,6 +339,20 @@ func summarizeEvent(ev evidence.Event) string {
 		return fmt.Sprintf("connection %s -> %s [%s] completed=%v status=%s inferred=%v", asString(ev.Payload["attempt_id"]), asString(ev.Payload["outcome"]), asString(ev.Payload["rule_id"]), asBool(ev.Payload["completed"]), asString(ev.Payload["relationship_status"]), asBool(ev.Payload["inferred"]))
 	case "network.fault.applied":
 		return fmt.Sprintf("simulated fault %s applied to attempt %s", asString(ev.Payload["fault"]), asString(ev.Payload["attempt_id"]))
+	case "recovery.dependency.failure":
+		return "dependency unavailable: " + asString(ev.Payload["dependency"])
+	case "recovery.path.inspected":
+		return fmt.Sprintf("recovery backup %s path dependencies=%v uses_failed=%v", asString(ev.Payload["backup"]), ev.Payload["backup_path_dependencies"], asBool(ev.Payload["uses_failed_dependency"]))
+	case "recovery.artifact.verification":
+		return fmt.Sprintf("recovered artifact %s verification: %s [%s]", asString(ev.Payload["artifact"]), asString(ev.Payload["outcome"]), asString(ev.Payload["rule_id"]))
+	case "recovery.restore.recorded":
+		return fmt.Sprintf("restore recorded for %s: health=%s", asString(ev.Payload["service"]), asString(ev.Payload["health"]))
+	case "recovery.rto_rpo.measured":
+		return fmt.Sprintf("RTO/RPO measured: recovery_ms=%v/%v data_age_ms=%v/%v", ev.Payload["observed_recovery_ms"], ev.Payload["rto_ms"], ev.Payload["observed_data_age_ms"], ev.Payload["rpo_ms"])
+	case "recovery.access_policy.checked":
+		return fmt.Sprintf("access policy checked: broadened=%v", asBool(ev.Payload["broadened"]))
+	case "recovery.network_path.checked":
+		return fmt.Sprintf("recovery network path checked: external_introduced=%v", asBool(ev.Payload["external_network_path_introduced"]))
 	case "oracle.result":
 		return "oracle result: " + asString(ev.Payload["result"])
 	case "run.completed":

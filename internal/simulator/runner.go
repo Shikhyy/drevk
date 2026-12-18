@@ -88,6 +88,9 @@ func Run(opts RunOptions) (*RunResult, error) {
 	if c.ScenarioID == "s3-network-boundary" {
 		return runS3(opts, c, family)
 	}
+	if c.ScenarioID == "s4-recovery-dependency" {
+		return runS4(opts, c, family)
+	}
 	if c.ScenarioID != "s1-agent-provenance" {
 		return nil, fmt.Errorf("simulator: no executable runner for scenario %q yet", c.ScenarioID)
 	}
