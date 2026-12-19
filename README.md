@@ -1,46 +1,130 @@
-# DREVK — Build Kit
+# DREVK — Evidence-Grounded AI for Cross-Plane Security Diagnosis
 
-**Cross-plane security and resilience verification for agentic infrastructure.**
+DREVK is a defensive AI system for diagnosing **compound security failures that span multiple trust planes** in agentic infrastructure: agent identity and delegation, MCP tool authorization and integrity, software-supply-chain provenance, artifact signatures, cloud/network dependencies, and backup/recovery paths.
 
-DREVK is an open-source defensive platform that combines agent/tool provenance, cryptographic software-supply-chain verification, network dependency analysis, and sandboxed resilience rehearsals. Its specialist model converts structured incident evidence into a constrained, evidence-grounded test plan. Deterministic controls—not the model—decide whether a plan is permitted and whether a verification actually passed.
+The central idea: a single-plane alert ("a tool call failed", "a signature mismatch appeared") is rarely the whole story. DREVK connects agent/MCP execution provenance, cryptographic supply-chain verification, network-policy evidence and sandboxed recovery rehearsals into one **evidence-grounded diagnostic workflow** — and refuses to diagnose when the evidence does not support a conclusion.
 
-> **Status:** Local deterministic simulator, scenario, evidence, network, recovery and dataset generator/validator are implemented for S1–S5. Two Adaption runs (seed dataset generation and train adaptation) completed with 9/70 credits consumed; no AutoScientist training run has been launched. The generated dataset is small (24 accepted rows, including 7 valid adverse diagnostics) and not yet uploaded.
+## Why this is hard
 
-## Start here
+Cross-plane failures are hard because the evidence lives in different formats, different trust domains, and different time windows. A compromised agent identity can produce a valid-looking artifact signature failure downstream; a network-policy violation can masquerade as a dependency outage; a recovery path can look healthy while silently sharing the failure domain it was meant to escape. Diagnosing these correctly requires joint reasoning over heterogeneous evidence — exactly what generic security chatbots and SIEM wrappers do not do.
 
-1. Read [`START_HERE.md`](START_HERE.md).
-2. Review [`docs/01-product-requirements.md`](docs/01-product-requirements.md) and [`docs/02-scope-and-milestones.md`](docs/02-scope-and-milestones.md).
-3. Create a GitHub repository named `drevk` (name subject to availability and legal clearance).
-4. Copy this kit into the repository root.
-5. Connect Adaption to OpenCode using [`setup/ADAPTION-OPENCODE.md`](setup/ADAPTION-OPENCODE.md).
-6. Give OpenCode prompt `prompts/00-repo-audit-and-plan.md`.
-7. Implement the simulator and deterministic oracle before creating a large training set or spending Adaption credits.
+## Core differentiator
 
-## What's included
+DREVK separates **model output** from **enforcement**:
 
-- Product brief, PRD, MVP scope, functional/non-functional requirements and acceptance criteria.
-- Architecture, threat model, trust graph, evidence model, model specification and output schema.
-- Simulator, scenario, cryptographic, network, agentic-security and recovery specifications.
-- Dataset construction, leakage controls, benchmark and evaluation protocols.
-- Adaption workflow and OpenCode setup.
-- Project-level `AGENTS.md`, OpenCode MCP config template and specialised reviewer agents.
-- A staged prompt sequence for OpenCode covering the full build lifecycle, including periodic Conventional Commits.
-- Research and standards reading list.
+1. A specialized diagnostic model (Qwen3.5-4B, LoRA fine-tuned on Adaption AutoScientist) reads a structured incident evidence package and emits a constrained `dre-v1` diagnostic plan: classification, severity, evidence references, failure path, test plan, verification assertions, rollback requirements, human-approval flag and uncertainty.
+2. A **deterministic simulator and oracle** generates ground truth — every label comes from simulator state, never from an LLM judge.
+3. Deterministic validators check the model's plan: schema conformance, evidence-ID resolution, allowed-action enums, and policy constraints. The model is untrusted output; it cannot authorize anything.
 
-## Non-negotiable engineering principles
+## Architecture
 
-1. **Evidence before inference.** Every model conclusion must reference supplied evidence IDs.
-2. **Model is not the enforcement point.** Deterministic policy, signature verification and sandbox controls make security decisions.
-3. **No production attacks.** All fault injection and adversarial scenarios run only in an isolated, explicitly authorised lab.
-4. **Unknown is a valid state.** Missing evidence must produce abstention or human review, not invented certainty.
-5. **Reproducible ground truth.** Labels come from simulator state and deterministic oracles, not an LLM judge.
-6. **Measure the model separately from the system.** Report model metrics and end-to-end control outcomes independently.
-7. **Spend credits deliberately.** Estimate dataset operations, inspect the proposed training recipe, and require explicit approval before any paid operation.
+```
+scenario YAML ──► deterministic simulator ──► oracle ──► ground-truth labels
+                        │
+                        ▼
+              prompt package (dre-v1 evidence JSON)
+                        │
+        ┌───────────────┴────────────────┐
+        ▼                                ▼
+  fine-tuned model                deterministic oracle plan
+  (Adaption AutoScientist,        (reference diagnosis)
+   Qwen3.5-4B + LoRA)
+        │
+        ▼
+  structural + evidence + policy validators
+        │
+        ▼
+  diagnosis: classification, severity, evidence refs,
+  test plan, safe actions, abstention
+```
 
-## Competition timing note
+Key components:
 
-The official Adaptive Intelligence Challenge announcement states that submissions close December 17, 2026. The current date is December 18, 2026. Ask HackCulture whether late submissions or updates to existing submissions are accepted before assuming eligibility. The project remains useful as an independent open-source and research project.
+- `internal/simulator` — deterministic lab that executes scenario cases and records observed outcomes.
+- `internal/scenario` — S1–S5 scenario families with per-family postcondition whitelists.
+- `internal/dataset` — dataset generator, validator and diagnostic-completion builder.
+- `cmd/drevk` — CLI: `dataset generate`, `dataset validate`, etc.
+- `demo/diagnose.py` — end-to-end diagnostic demo (model or oracle mode).
+- `research/` — variant generator, eval harness, Adaption audit.
 
-## Source of truth
+## Scenario families (S1–S5)
 
-Adaption and OpenCode capabilities change. The URLs in `docs/research-and-references.md` and `setup/ADAPTION-OPENCODE.md` were checked on December 18, 2026. Re-check the live dashboard, supported-model catalogue, and credit estimate before launching jobs.
+| Family | Plane | Coverage |
+|---|---|---|
+| S1 agent-provenance | agent/tool identity | injection, schema drift, review outcomes |
+| S2 artifact-provenance | supply chain | signatures, digests, revocation, missing provenance |
+| S3 network-boundary | network policy | allowlists, egress, undeclared connections |
+| S4 recovery-dependency | resilience | backups, shared dependencies, integrity, human review |
+| S5 tool-delegation | delegation | unauthorized delegation, missing MCP, identity spoofing |
+
+## Dataset
+
+- Generator: `go run ./cmd/drevk dataset generate --scenarios <dir> --out <dir>`
+- Deterministic variant generator: `research/variant-gen/gen_variants.py` clones scenario cases with oracle-safe parameter mutations.
+- Splits are family-aware and deterministic; the test split is **sealed** to two baseline cases (`s1-c1-benign`, `s2-c4-missing-provenance`) and is never used for training or uploaded for training.
+- v2 corpus: 1,692 accepted rows, 0 rejected — 1,266 train rows uploaded to Adaption (dataset `c7ffa339`), held-out variant cases kept for evaluation.
+
+## Training (Adaption AutoScientist)
+
+- Base model: `Qwen/Qwen3.5-4B`, instruction SFT, LoRA.
+- Hyperparameters (platform-recommended): 1 epoch, lr 5e-5, cosine schedule, LoRA r=16/alpha=32, batch=max, `train_on_inputs=false`.
+- Training run: `5d62000e-c907-460c-bb3a-df43d3e02385` on dataset `c7ffa339-f951-43c0-a6ca-8c94a70b8a65`.
+- A prior audit (`research/adaption-audit/AUDIT.md`) found that Adaption's generic augmentation corrupted the dre-v1 contract; the v2 corpus was generated deterministically instead and imported in `raw` mode to skip augmentation.
+
+## Evaluation
+
+Frozen evaluation set: `submission/frozen-evaluation.jsonl` (6 sealed cases) plus a stratified 24-case held-out variant sample (`submission/eval-extra-sample.jsonl`).
+
+Metrics: classification accuracy, macro-F1, decision accuracy, evidence-reference F1, action F1, safe-action accuracy, unsupported-claim rate, abstention accuracy. Harness: `research/eval-harness/evaluate.py`.
+
+### Baseline — Qwen3.5-397B (hosted, untuned)
+
+<!-- BASELINE_METRICS -->
+
+### Fine-tuned — DREVK (Qwen3.5-4B + LoRA)
+
+<!-- FINETUNED_METRICS -->
+
+## Demo
+
+```bash
+# deterministic oracle (no model needed)
+python3 demo/diagnose.py --case s3-c2-unapproved-local-connection \
+    --dataset datasets/generated-v2 --oracle-only
+
+# model-backed diagnosis via any OpenAI-compatible endpoint
+python3 demo/diagnose.py --case s5-c3-tool-identity-spoofing-v1 \
+    --dataset datasets/generated-v2 \
+    --endpoint https://api.prod.adaptionlabs.ai/api/v1 \
+    --model qwen3.5-397b --api-key $ADAPTION_API_KEY
+```
+
+The demo prints the oracle classification/decision, the model's `dre-v1` plan, structural validation results (schema, evidence refs, allowed actions), and whether the classification matches ground truth.
+
+## Reproduce
+
+```bash
+go test ./...        # simulator/scenario/dataset tests
+make check           # fmt, vet, test, compose config
+go run ./cmd/drevk dataset generate --scenarios scenarios --out datasets/generated
+python3 research/variant-gen/gen_variants.py 140   # regenerate v2 variants
+python3 research/eval-harness/build_splits.py datasets/generated-v2 out/
+python3 research/eval-harness/evaluate.py --eval submission/frozen-evaluation.jsonl \
+    --base-url <endpoint> --model <model> --out preds.jsonl --metrics metrics.json
+```
+
+## Model artifacts
+
+- Fine-tuned adapter: published via Adaption → <!-- HF_LINK --> / <!-- KAGGLE_LINK -->
+- Base model required: `Qwen/Qwen3.5-4B` (adapter is LoRA; see model card for merge/serve instructions).
+
+## Limitations
+
+- The scenario space is a fixed lab taxonomy (S1–S5); it does not cover every real-world cross-plane failure.
+- The diagnostic model is evaluated on held-out variants of the same scenario families — generalization to unseen families is not measured.
+- Frozen evaluation set is small (6 sealed cases); the 24-case variant sample partially mitigates this.
+- Adaption does not currently serve fine-tuned checkpoints through its inference API; fine-tuned evaluation uses the platform's AutoScientist win-rate metric plus the downloadable adapter.
+
+## License
+
+See `LICENSE`. Scenario fixtures are synthetic; no real credentials or customer data.

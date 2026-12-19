@@ -12,9 +12,16 @@ Usage:
 import argparse
 import json
 import re
+import ssl
 import sys
 import time
 import urllib.request
+
+try:
+    import certifi
+    _SSL_CTX = ssl.create_default_context(cafile=certifi.where())
+except Exception:
+    _SSL_CTX = ssl.create_default_context()
 
 
 def extract_json(text):
@@ -35,20 +42,23 @@ def extract_json(text):
     return None
 
 
-def chat(base_url, model, prompt, api_key=None, max_tokens=2048, timeout=300):
+def chat(base_url, model, prompt, api_key=None, max_tokens=2048, timeout=300,
+         reasoning_effort=None):
     body = {
         "model": model,
         "messages": [{"role": "user", "content": prompt}],
         "temperature": 0,
         "max_tokens": max_tokens,
     }
+    if reasoning_effort:
+        body["reasoning_effort"] = reasoning_effort
     req = urllib.request.Request(
         base_url.rstrip("/") + "/chat/completions",
         data=json.dumps(body).encode(),
         headers={"Content-Type": "application/json",
                  **({"Authorization": f"Bearer {api_key}"} if api_key else {})},
     )
-    with urllib.request.urlopen(req, timeout=timeout) as resp:
+    with urllib.request.urlopen(req, timeout=timeout, context=_SSL_CTX) as resp:
         data = json.loads(resp.read())
     msg = data["choices"][0]["message"]
     return msg.get("content") or msg.get("reasoning_content") or ""
@@ -160,6 +170,7 @@ def main():
     ap.add_argument("--limit", type=int, default=0)
     ap.add_argument("--max-tokens", type=int, default=2048)
     ap.add_argument("--concurrency", type=int, default=4)
+    ap.add_argument("--reasoning-effort", default=None)
     args = ap.parse_args()
 
     rows = [json.loads(l) for l in open(args.eval) if l.strip()]
@@ -169,14 +180,18 @@ def main():
     results = []
     t0 = time.time()
     for i, row in enumerate(rows):
+        sc_err = ""
         try:
             text = chat(args.base_url, args.model, row["prompt"],
-                        api_key=args.api_key, max_tokens=args.max_tokens)
+                        api_key=args.api_key, max_tokens=args.max_tokens,
+                        reasoning_effort=args.reasoning_effort)
         except Exception as e:
             text = ""
-            row["_error"] = str(e)[:300]
+            sc_err = str(e)[:300]
         pred = extract_json(text)
         sc = score_row(row, pred)
+        if sc_err:
+            sc["_error"] = sc_err
         sc["raw_output"] = text[:4000]
         results.append(sc)
         if (i + 1) % 10 == 0:

@@ -16,8 +16,15 @@ import argparse
 import json
 import os
 import re
+import ssl
 import sys
 import urllib.request
+
+try:
+    import certifi
+    _SSL_CTX = ssl.create_default_context(cafile=certifi.where())
+except Exception:
+    _SSL_CTX = ssl.create_default_context()
 
 REPO = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 
@@ -100,7 +107,7 @@ def call_model(endpoint, model, prompt, api_key=None, max_tokens=2048):
         data=json.dumps(body).encode(),
         headers={"Content-Type": "application/json",
                  **({"Authorization": f"Bearer {api_key}"} if api_key else {})})
-    with urllib.request.urlopen(req, timeout=600) as resp:
+    with urllib.request.urlopen(req, timeout=600, context=_SSL_CTX) as resp:
         data = json.loads(resp.read())
     msg = data["choices"][0]["message"]
     return msg.get("content") or ""
@@ -146,6 +153,7 @@ def main():
     ap.add_argument("--oracle-only", action="store_true",
                     help="print the deterministic oracle plan without calling a model")
     ap.add_argument("--raw", action="store_true", help="print raw model output")
+    ap.add_argument("--max-tokens", type=int, default=8192)
     args = ap.parse_args()
 
     rec = load_case(args.dataset, args.case)
@@ -168,7 +176,8 @@ def main():
         return 0
 
     print(f"\nendpoint: {args.endpoint}  model: {args.model}")
-    text = call_model(args.endpoint, args.model, prompt, api_key=args.api_key)
+    text = call_model(args.endpoint, args.model, prompt, api_key=args.api_key,
+                      max_tokens=args.max_tokens)
     if args.raw:
         print("\n--- raw output ---\n" + text)
     pred = extract_json(text)
