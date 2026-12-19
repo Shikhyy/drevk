@@ -32,6 +32,10 @@ jobs:
         run: go test ./...
       - name: Installed-binary smoke test
         run: ./scripts/test-installed-binary.sh
+      - name: Install cosign (pinned)
+        uses: sigstore/cosign-installer@398d4b0eeef1380460a10c8013a76f728fb906ac # v3
+        with:
+          cosign-release: 'v3.1.7'
       - name: Installer regression tests
         run: ./scripts/test-installer.sh
       - name: Compose config
@@ -78,6 +82,14 @@ jobs:
             unzip -l "$zip" | grep -q '/drevk.exe$'
             unzip -l "$zip" | grep -q '/mcp-gateway.exe$'
           done
+      - name: Upload Windows snapshot artifacts
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: dist-windows
+          path: |
+            dist/*.zip
+            dist/checksums.txt
+          retention-days: 1
 
   site:
     runs-on: ubuntu-latest
@@ -118,11 +130,21 @@ jobs:
 
   windows-installer:
     runs-on: windows-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
+    needs: package
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
+      - name: Download Windows snapshot artifacts
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: dist-windows
+          path: artifacts
+      - name: Install cosign (pinned)
+        uses: sigstore/cosign-installer@398d4b0eeef1380460a10c8013a76f728fb906ac # v3
+        with:
+          cosign-release: 'v3.1.7'
       - name: Parse install.ps1
         shell: pwsh
         run: |
@@ -141,6 +163,9 @@ jobs:
           # pwsh -command inherits the child's nonzero LASTEXITCODE; assert
           # explicitly so the step result reflects the checks, not the probe.
           exit 0
+      - name: Installer E2E against real snapshot ZIP
+        shell: pwsh
+        run: pwsh -NoProfile -File scripts/test-windows-installer.ps1 -ArtifactsDir "$PWD/artifacts"
 
   secrets:
     runs-on: ubuntu-latest

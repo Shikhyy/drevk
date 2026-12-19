@@ -104,6 +104,25 @@ with tarfile.open(out, "w:gz") as t:
         t.addfile(ti, io.BytesIO(data))
 PYEOF
 checksums_for "$FIX/dl/$RELVER_TR/$TTR" "$FIX/dl/$RELVER_TR/checksums.txt"
+# unreadable-second-binary release: mcp-gateway extracts mode 000 so the
+# staging copy fails AFTER drevk was staged — existing install must survive.
+RELVER_UNREAD="v9.9.2"; mkdir -p "$FIX/dl/$RELVER_UNREAD"
+TUN="drevk_9.9.2_${OS}_${ARCH}.tar.gz"
+PUN="drevk_9.9.2_${OS}_${ARCH}"
+rm -rf "$WORK/stage-unread"; mkdir -p "$WORK/stage-unread/$PUN"
+make_binary "$WORK/stage-unread/$PUN" drevk
+make_binary "$WORK/stage-unread/$PUN" mcp-gateway
+chmod 000 "$WORK/stage-unread/$PUN/mcp-gateway"
+tar -czf "$FIX/dl/$RELVER_UNREAD/$TUN" -C "$WORK/stage-unread" "$PUN"
+chmod 755 "$WORK/stage-unread/$PUN/mcp-gateway"
+checksums_for "$FIX/dl/$RELVER_UNREAD/$TUN" "$FIX/dl/$RELVER_UNREAD/checksums.txt"
+# signature-accept release: valid archive + dummy bundle file. Only usable
+# with the MOCKED fake cosign (see below) — a real verifier must reject it.
+RELVER_SIGOK="v9.9.1"; mkdir -p "$FIX/dl/$RELVER_SIGOK"
+TSO="drevk_9.9.1_${OS}_${ARCH}.tar.gz"
+make_archive "$FIX/dl/$RELVER_SIGOK/$TSO" normal
+checksums_for "$FIX/dl/$RELVER_SIGOK/$TSO" "$FIX/dl/$RELVER_SIGOK/checksums.txt"
+printf '{"mocked":true}' > "$FIX/dl/$RELVER_SIGOK/checksums.txt.sigstore.json"
 # invalid-signature-bundle release: valid archive+checksums, garbage bundle.
 # cosign verify-blob must fail and the installer must abort (fail closed).
 RELVER_BADSIG="v9.9.3"; mkdir -p "$FIX/dl/$RELVER_BADSIG"
@@ -132,9 +151,29 @@ sleep 1
 export DREVK_API_BASE="http://127.0.0.1:$PORT/api"
 export DREVK_DOWNLOAD_BASE="http://127.0.0.1:$PORT/dl"
 
-run_install() { # $1=version $2=installdir -> rc in $RC
-  DREVK_VERSION="$1" DREVK_INSTALL_DIR="$2" sh "$ROOT/install.sh" >/dev/null 2>&1
+run_install() { # $1=version $2=installdir -> rc in $RC, output in $OUT
+  OUT="$(DREVK_VERSION="$1" DREVK_INSTALL_DIR="$2" sh "$ROOT/install.sh" 2>&1)"
   RC=$?
+}
+
+seed_install() { # $1=dir — plant known old binaries, record their hashes
+  mkdir -p "$1"
+  printf 'OLD-DREVK-BINARY' > "$1/drevk";    chmod 0755 "$1/drevk"
+  printf 'OLD-MCP-GATEWAY' > "$1/mcp-gateway"; chmod 0755 "$1/mcp-gateway"
+  DREVK_OLD="$(shasum_file "$1/drevk")"
+  MCP_OLD="$(shasum_file "$1/mcp-gateway")"
+}
+shasum_file() {
+  if command -v sha256sum >/dev/null 2>&1; then sha256sum "$1" | awk '{print $1}';
+  else shasum -a 256 "$1" | awk '{print $1}'; fi
+}
+assert_preserved() { # $1=dir $2=label
+  local d="$1" label="$2"
+  check "$label: drevk byte-identical" "$(shasum_file "$d/drevk" 2>/dev/null)" "$DREVK_OLD"
+  check "$label: mcp-gateway byte-identical" "$(shasum_file "$d/mcp-gateway" 2>/dev/null)" "$MCP_OLD"
+  # no stray temp/partial files may remain in the install dir
+  local stray; stray="$(find "$d" -name '*.tmp*' -o -name '.*.tmp.*' 2>/dev/null | head -1)"
+  [ -z "$stray" ] && ok "$label: no stray temp files" || bad "$label: stray temp file $stray"
 }
 
 # ---------- tests ----------
@@ -143,18 +182,23 @@ I1="$WORK/i1"; run_install "$RELVER" "$I1"
 check "clean install exits 0" "$RC" "0"
 [ -x "$I1/drevk" ] && [ -x "$I1/mcp-gateway" ] && ok "both binaries installed" || bad "both binaries installed"
 
-# 2. checksum mismatch preserves existing install
-I2="$WORK/i2"; mkdir -p "$I2"; printf 'OLD' > "$I2/drevk"; chmod +x "$I2/drevk"
+# 2. checksum mismatch: aborts, BOTH existing binaries preserved byte-for-byte
+I2="$WORK/i2"; seed_install "$I2"
 run_install "$RELVER_BAD" "$I2"
 check "checksum mismatch exits nonzero" "$([ $RC -ne 0 ] && echo yes || echo no)" "yes"
-check "existing drevk preserved after checksum failure" "$(cat "$I2/drevk" 2>/dev/null)" "OLD"
-[ -e "$I2/mcp-gateway" ] && bad "no partial install on checksum failure" || ok "no partial install on checksum failure"
+assert_preserved "$I2" "checksum failure"
 
-# 3. missing binary aborts, preserves install
-I3="$WORK/i3"; mkdir -p "$I3"; printf 'OLD' > "$I3/drevk"
+# 3. archive missing mcp-gateway: staging aborts, install preserved
+I3="$WORK/i3"; seed_install "$I3"
 run_install "$RELVER_NOBIN" "$I3"
 check "missing-binary archive exits nonzero" "$([ $RC -ne 0 ] && echo yes || echo no)" "yes"
-check "existing drevk preserved after staging failure" "$(cat "$I3/drevk" 2>/dev/null)" "OLD"
+assert_preserved "$I3" "missing-binary staging failure"
+
+# 3b. second binary fails DURING staging (mode 000): install preserved
+I3B="$WORK/i3b"; seed_install "$I3B"
+run_install "$RELVER_UNREAD" "$I3B"
+check "unreadable second binary exits nonzero" "$([ $RC -ne 0 ] && echo yes || echo no)" "yes"
+assert_preserved "$I3B" "mid-staging failure"
 
 # 4. symlink member rejected
 I4="$WORK/i4"; run_install "$RELVER_SL" "$I4"
@@ -171,26 +215,59 @@ DREVK_VERSION='v1.0;touch /tmp/pwned' DREVK_INSTALL_DIR="$I6" sh "$ROOT/install.
 check "invalid DREVK_VERSION exits nonzero" "$([ $? -ne 0 ] && echo yes || echo no)" "yes"
 [ -e /tmp/pwned ] && bad "command injection via version" || ok "no command injection via version"
 
-# 7. invalid signature bundle -> fail closed, preserve existing install
-I7B="$WORK/i7b"; mkdir -p "$I7B"; printf 'OLD' > "$I7B/drevk"
+# ---------- MOCKED cosign tests (fake verifier; NOT cryptographic proof) ----------
+FAKEBIN="$WORK/fakebin"; mkdir -p "$FAKEBIN"
+cat > "$FAKEBIN/cosign" <<'EOF'
+#!/bin/sh
+# MOCK verifier: records arguments space-joined on one line, exit code
+# controlled by COSIGN_RC. NOT a cryptographic verifier.
+echo "$*" > "$COSIGN_ARGS_FILE"
+exit "${COSIGN_RC:-0}"
+EOF
+chmod +x "$FAKEBIN/cosign"
+
+# 7a. [MOCKED] verify-blob receives exact pinned identity and issuer args
+I7A="$WORK/i7a"
+COSIGN_ARGS_FILE="$WORK/args.txt" COSIGN_RC=0 \
+  env PATH="$FAKEBIN:$PATH" DREVK_VERSION="$RELVER_SIGOK" DREVK_INSTALL_DIR="$I7A" \
+  sh "$ROOT/install.sh" >/dev/null 2>&1
+RC=$?
+check "[mock] install with fake verifier succeeds" "$RC" "0"
+ARGS="$(cat "$WORK/args.txt" 2>/dev/null)"
+check "[mock] --certificate-identity arg exact" \
+  "$(printf '%s' "$ARGS" | grep -c -- '--certificate-identity https://github.com/Shikhyy/drevk/.github/workflows/release.yml@refs/tags/v9.9.1')" "1"
+check "[mock] --certificate-oidc-issuer arg exact" \
+  "$(printf '%s' "$ARGS" | grep -c -- '--certificate-oidc-issuer https://token.actions.githubusercontent.com')" "1"
+check "[mock] verify-blob subcommand used" \
+  "$(printf '%s' "$ARGS" | grep -c 'verify-blob')" "1"
+
+# 7b. [MOCKED] verifier non-zero exit -> abort, both binaries preserved
+I7B="$WORK/i7b"; seed_install "$I7B"
+COSIGN_ARGS_FILE="$WORK/args2.txt" COSIGN_RC=1 \
+  env PATH="$FAKEBIN:$PATH" DREVK_VERSION="$RELVER_BADSIG" DREVK_INSTALL_DIR="$I7B" \
+  sh "$ROOT/install.sh" >/dev/null 2>&1
+check "[mock] verifier failure exits nonzero" "$([ $? -ne 0 ] && echo yes || echo no)" "yes"
+assert_preserved "$I7B" "[mock] verifier failure"
+
+# 7c. [REAL cosign] invalid bundle -> fail closed, install preserved
+I7C="$WORK/i7c"; seed_install "$I7C"
 if command -v cosign >/dev/null 2>&1; then
-  run_install "$RELVER_BADSIG" "$I7B"
-  check "invalid signature bundle exits nonzero (fail closed)" "$([ $RC -ne 0 ] && echo yes || echo no)" "yes"
-  check "existing drevk preserved after signature failure" "$(cat "$I7B/drevk" 2>/dev/null)" "OLD"
+  run_install "$RELVER_BADSIG" "$I7C"
+  check "[real] invalid signature bundle exits nonzero (fail closed)" "$([ $RC -ne 0 ] && echo yes || echo no)" "yes"
+  assert_preserved "$I7C" "[real] invalid bundle"
 else
-  echo "skip - invalid signature bundle test (cosign not installed)"
+  echo "skip - [real] invalid signature bundle test (cosign not installed)"
 fi
 
-# 8. missing signature bundle -> proceeds with warning (integrity only)
+# 8. missing signature bundle -> proceeds ONLY with integrity-only warning
 I7="$WORK/i7"
-if command -v cosign >/dev/null 2>&1; then
-  run_install "$RELVER_NOSIG" "$I7"
-  check "missing bundle still installs (integrity only)" "$RC" "0"
-else
-  run_install "$RELVER_NOSIG" "$I7"
-  check "install without cosign succeeds (integrity only)" "$RC" "0"
-fi
+run_install "$RELVER_NOSIG" "$I7"
+check "missing bundle install exits 0" "$RC" "0"
+case "$OUT" in
+  *"integrity only"*|*"not publisher auth"*) ok "missing bundle prints integrity-only warning" ;;
+  *) bad "missing bundle prints integrity-only warning (got: $(printf '%s' "$OUT" | tail -2))" ;;
+esac
 
 echo ""
-echo "installer tests: $PASS passed, $FAIL failed"
+echo "installer tests: $PASS passed, $FAIL failed (mocked cosign cases labelled [mock])"
 [ "$FAIL" -eq 0 ]
