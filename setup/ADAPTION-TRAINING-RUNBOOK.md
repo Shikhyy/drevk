@@ -14,7 +14,7 @@
 
 Use Invent a Dataset for 50–100 seed examples to test prompt/completion shape and expose missing scenario families. Estimate first. Treat outputs as unverified seeds only; verify every row against simulator ground truth before adding to training.
 
-Suggested prompt is in `prompts/10-adaption-seed-dataset.md`.
+Request examples covering the S1–S5 dre-v1 incident-to-rehearsal contract: each prompt is a structured evidence package, each completion a `dre-v1` diagnostic plan.
 
 ## Stage 2 — Upload training file
 

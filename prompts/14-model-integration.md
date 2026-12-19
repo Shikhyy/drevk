@@ -1,3 +1,0 @@
-# Prompt 14 — Integrate DREVK Model
-
-Implement a provider-neutral model interface. Support an Adaption-hosted inference endpoint/stack if available, and a self-hosted exported adapter endpoint as an alternative. Validate all model outputs against the DREVK JSON schema. Validate evidence and graph references. Enforce allowed actions, sandbox target IDs, approval requirements and policy. Never execute model-generated shell commands. If model inference is unavailable, deterministic checks may run, but model-dependent plans must be marked unavailable/unknown. Add mock and integration tests. Do not assume AutoScientist checkpoint is automatically exposed as hosted inference; verify actual account/model availability.

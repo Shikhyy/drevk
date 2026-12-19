@@ -1,3 +1,0 @@
-# Prompt 20 — Research Paper Draft
-
-Using only verified project artifacts and reproducible evaluation results, prepare a research-paper outline for DREVK. The central question is whether evidence-grounded cross-plane incident-to-rehearsal planning improves over a base model and whether the complete deterministic verification pipeline improves sandbox resilience outcomes. Include related work, precise novelty boundaries, threat model, data generation, benchmark design, baselines, metrics, ablations, limitations and negative results. Cite original papers and standards. Do not invent numbers, claim priority without a literature review, or describe simulator results as production evidence. Mark every unsupported claim for further validation.

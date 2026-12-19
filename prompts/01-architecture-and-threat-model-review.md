@@ -1,3 +1,0 @@
-# Prompt 01 — Architecture and Threat Model
-
-Review DREVK documents and produce an implementation-ready architecture and threat model. Keep the first release limited to a local Docker Compose lab with four scenarios. Define component ownership, trust boundaries, data flows, failure semantics, evidence provenance, security controls, safety constraints, and unresolved assumptions. Distinguish observed vs declared vs inferred dependencies. Define how the model, deterministic policy engine, cryptographic verifier, sandbox runner and oracle interact. Do not add Kubernetes/eBPF to MVP unless a specific requirement cannot be met otherwise. Update relevant ADRs and docs. Do not implement code yet. Present decisions and ask for review.

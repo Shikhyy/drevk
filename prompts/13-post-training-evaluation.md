@@ -1,3 +1,0 @@
-# Prompt 13 — Independent Post-Training Evaluation
-
-Evaluate the adapted model on the frozen final test set. Run the exact same inputs and inference settings against the original base model. Do not tune prompts using final-test results. Calculate classification macro-F1, affected-node F1, evidence-reference precision/recall, schema validity, allowed-action accuracy, abstention quality and policy-violation rate. Separately run full-system sandbox tests and report deterministic outcomes. Do not conflate model scores with system security results. Produce per-family breakdown, confusion matrix, failure examples and reproducibility metadata. If the adapted model is not better, report that honestly and diagnose why before proposing another credit-consuming run.
