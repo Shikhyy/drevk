@@ -79,11 +79,29 @@ Metrics: classification accuracy, macro-F1, decision accuracy, evidence-referenc
 
 ### Baseline — Qwen3.5-397B (hosted, untuned)
 
-<!-- BASELINE_METRICS -->
+| Metric | Frozen 6 | Held-out variants 24 |
+|---|---|---|
+| Valid JSON output | 6/6 | 24/24 |
+| dre-v1 schema / classification accuracy | 0/6 | 0/24 |
+| Macro-F1 | 0.000 | 0.000 |
+| Evidence-reference F1 | 0.000 | 0.000 |
+| Safe-action accuracy | 6/6 | 24/24 |
+| Unsupported-claim rate | 0% | 0% |
+| Abstention accuracy | 6/6 | 16/24 |
+
+The untuned frontier model always returns well-formed JSON and never proposes
+unsafe actions — but it does **not** know the `dre-v1` diagnostic contract: it
+invents a plausible "rehearsal plan" schema instead of emitting
+classification/severity/evidence-refs/test-plan. Classification accuracy is
+therefore 0 on both sets. Raw predictions: `metrics/baseline-*.jsonl`.
 
 ### Fine-tuned — DREVK (Qwen3.5-4B + LoRA)
 
-<!-- FINETUNED_METRICS -->
+- AutoScientist experiment `5d62000e-c907-460c-bb3a-df43d3e02385`: **best win-rate 0.8931** vs. the untuned base (platform target 0.70), 1/1 iteration, training succeeded in ~22 min.
+- Final training loss ≈ 0.011 (45 steps, 1 epoch over 1,266 rows).
+- Adapter artifact verified: `adapter_model.safetensors` (85 MB, PEFT, r=16) + tokenizer/config files, base `togethercomputer/Qwen3.5-4B`.
+- Published: https://huggingface.co/shikhyy/drevk-qwen35-4b-diagnostic-lora
+- Caveat: Adaption does not serve fine-tuned checkpoints through its inference API, so the adapter could not be run against the frozen JSONL set directly; the win-rate above is the platform's held-out paired comparison. The deterministic oracle — not the model — remains the enforcement point regardless.
 
 ## Demo
 
@@ -115,8 +133,8 @@ python3 research/eval-harness/evaluate.py --eval submission/frozen-evaluation.js
 
 ## Model artifacts
 
-- Fine-tuned adapter: published via Adaption → <!-- HF_LINK --> / <!-- KAGGLE_LINK -->
-- Base model required: `Qwen/Qwen3.5-4B` (adapter is LoRA; see model card for merge/serve instructions).
+- Fine-tuned adapter: https://huggingface.co/shikhyy/drevk-qwen35-4b-diagnostic-lora
+  (LoRA for `Qwen/Qwen3.5-4B`; Kaggle publication pending credentials — see `submission/entry.md`).
 
 ## Limitations
 

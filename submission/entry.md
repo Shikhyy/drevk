@@ -35,10 +35,20 @@ enums and policy constraints; the model cannot authorize actions.
 ## Links
 
 - GitHub: https://github.com/Shikhyy/drevk
-- Hugging Face: PENDING
-- Kaggle: PENDING
+- Hugging Face: https://huggingface.co/shikhyy/drevk-qwen35-4b-diagnostic-lora
+- Kaggle: PENDING (credentials not connected — see notes)
 - Demo: `python3 demo/diagnose.py --case <case> --dataset datasets/generated-v2 --oracle-only` (see README)
 
 ## Results
 
-PENDING — filled from real evaluation runs.
+- Training corpus: 1,266 oracle-verified dre-v1 rows (Adaption dataset
+  `c7ffa339`), generated deterministically by the Go simulator; 0 rejected
+  rows; sealed two-case test set never used for training.
+- AutoScientist run `5d62000e` (Qwen3.5-4B, LoRA r16/alpha32, 1 epoch):
+  succeeded, **best win-rate 0.8931** vs untuned base (target 0.70),
+  final loss ≈ 0.011.
+- Untuned baseline (Qwen3.5-397B hosted): 0% dre-v1 classification accuracy
+  on 6 frozen + 24 held-out cases — the base model does not know the
+  diagnostic contract; it never emits unsafe actions (safe-action 30/30).
+- Fine-tuned adapter published on Hugging Face; Kaggle publication blocked
+  on credentials (documented honestly).

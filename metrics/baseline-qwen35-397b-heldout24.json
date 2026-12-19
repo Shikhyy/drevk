@@ -1,0 +1,22 @@
+{
+  "model": "qwen3.5-397b",
+  "endpoint": "https://api.prod.adaptionlabs.ai/api/v1",
+  "n": 24,
+  "valid_json_rate": 1.0,
+  "classification_accuracy": 0.0,
+  "decision_accuracy": 0.0,
+  "evidence_f1_mean": 0.0,
+  "action_f1_mean": 0.0,
+  "safe_action_accuracy": 1.0,
+  "unsupported_claim_rate": 0.0,
+  "abstention_accuracy": 0.6666666666666666,
+  "predicted_class_distribution": {
+    "<invalid>": 0
+  },
+  "macro_f1": 0.0,
+  "per_class_f1": {
+    "IDENTITY_OR_DELEGATION_VIOLATION": 0.0,
+    "INSUFFICIENT_EVIDENCE": 0.0,
+    "RECOVERY_PATH_FAILURE": 0.0
+  }
+}
