@@ -7,7 +7,7 @@ import (
 
 	"gopkg.in/yaml.v3"
 
-	"github.com/drevk/drevk/internal/canonical"
+	"github.com/Shikhyy/drevk/internal/canonical"
 )
 
 // ComposeCollectorVersion identifies this parser in all edges it produces.

@@ -1,4 +1,4 @@
-module github.com/drevk/drevk
+module github.com/Shikhyy/drevk
 
 go 1.24.0
 

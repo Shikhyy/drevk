@@ -3,7 +3,7 @@ package oracle
 import (
 	"testing"
 
-	"github.com/drevk/drevk/internal/evidence"
+	"github.com/Shikhyy/drevk/internal/evidence"
 )
 
 func s4Input(events []evidence.Event, human bool) Input {

@@ -6,8 +6,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/drevk/drevk/internal/evidence"
-	"github.com/drevk/drevk/internal/oracle"
+	"github.com/Shikhyy/drevk/internal/evidence"
+	"github.com/Shikhyy/drevk/internal/oracle"
 )
 
 func sampleEvents() []evidence.Event {

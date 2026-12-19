@@ -10,6 +10,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"io/fs"
 	"net"
 	"net/url"
 	"os"
@@ -17,17 +18,24 @@ import (
 	"strings"
 	"time"
 
-	"github.com/drevk/drevk/internal/evidence"
-	"github.com/drevk/drevk/internal/graph"
-	"github.com/drevk/drevk/internal/mcp"
-	"github.com/drevk/drevk/internal/oracle"
-	"github.com/drevk/drevk/internal/report"
-	"github.com/drevk/drevk/internal/scenario"
-	"github.com/drevk/drevk/internal/simulator"
+	drevkassets "github.com/Shikhyy/drevk"
+	"github.com/Shikhyy/drevk/internal/evidence"
+	"github.com/Shikhyy/drevk/internal/graph"
+	"github.com/Shikhyy/drevk/internal/mcp"
+	"github.com/Shikhyy/drevk/internal/oracle"
+	"github.com/Shikhyy/drevk/internal/report"
+	"github.com/Shikhyy/drevk/internal/scenario"
+	"github.com/Shikhyy/drevk/internal/simulator"
 )
 
-// Version is the local development version string.
-const Version = "0.1.0-dev"
+// Release metadata. Version, Commit and Date are injected at build time via
+// -ldflags "-X ..." (see .goreleaser.yaml); the defaults identify a local
+// development build.
+var (
+	Version = "0.1.0-dev"
+	Commit  = "unknown"
+	Date    = "unknown"
+)
 
 const usageText = `drevk — defensive cross-plane rehearsal and evidence verification
 
@@ -58,8 +66,7 @@ func Run(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprint(stdout, usageText)
 		return 0
 	case "version", "--version", "-v":
-		fmt.Fprintf(stdout, "drevk %s\n", Version)
-		return 0
+		return runVersion(args[1:], stdout, stderr)
 	case "list":
 		return runList(args[1:], stdout, stderr)
 	case "rehearse":
@@ -101,13 +108,60 @@ func parseFlags(fs *flag.FlagSet, args []string) (int, bool) {
 	return 0, true
 }
 
-func runList(args []string, stdout, stderr io.Writer) int {
-	fs := newFlagSet("list", stderr)
-	dir := fs.String("dir", "scenarios", "scenario manifest directory")
+func runVersion(args []string, stdout, stderr io.Writer) int {
+	fs := newFlagSet("version", stderr)
+	asJSON := fs.Bool("json", false, "print version as JSON")
 	if code, ok := parseFlags(fs, args); !ok {
 		return code
 	}
-	reg, err := scenario.LoadDir(*dir)
+	if *asJSON {
+		b, _ := json.MarshalIndent(map[string]string{
+			"name":    "drevk",
+			"version": Version,
+			"commit":  Commit,
+			"date":    Date,
+		}, "", "  ")
+		fmt.Fprintln(stdout, string(b))
+		return 0
+	}
+	fmt.Fprintf(stdout, "drevk %s (commit %s, built %s)\n", Version, Commit, Date)
+	return 0
+}
+
+// resolveScenarioSource decides where scenario manifests are read from.
+// An explicit directory flag is always honoured and strictly validated.
+// Otherwise a ./scenarios directory in the working directory wins (local
+// development behaviour); failing that the canonical fixtures embedded in
+// the binary are used, so installed copies work from any directory.
+func resolveScenarioSource(dirFlag string) (fs.FS, string, error) {
+	if dirFlag != "" {
+		info, err := os.Stat(dirFlag)
+		if err != nil {
+			return nil, "", fmt.Errorf("scenario directory: %w", err)
+		}
+		if !info.IsDir() {
+			return nil, "", fmt.Errorf("scenario path %q is not a directory", dirFlag)
+		}
+		return os.DirFS(dirFlag), ".", nil
+	}
+	if info, err := os.Stat("scenarios"); err == nil && info.IsDir() {
+		return os.DirFS("scenarios"), ".", nil
+	}
+	return drevkassets.Scenarios, "scenarios", nil
+}
+
+func runList(args []string, stdout, stderr io.Writer) int {
+	fs := newFlagSet("list", stderr)
+	dir := fs.String("dir", "", "scenario manifest directory (default: ./scenarios if present, else embedded fixtures)")
+	if code, ok := parseFlags(fs, args); !ok {
+		return code
+	}
+	fsys, root, err := resolveScenarioSource(*dir)
+	if err != nil {
+		fmt.Fprintf(stderr, "error: %v\n", err)
+		return 2
+	}
+	reg, err := scenario.LoadFS(fsys, root)
 	if err != nil {
 		fmt.Fprintf(stderr, "error: %v\n", err)
 		return 2
@@ -123,7 +177,7 @@ func runList(args []string, stdout, stderr io.Writer) int {
 
 func runRehearse(args []string, stdout, stderr io.Writer) int {
 	fs := newFlagSet("rehearse", stderr)
-	scenariosDir := fs.String("scenarios", "scenarios", "scenario manifest directory")
+	scenariosDir := fs.String("scenarios", "", "scenario manifest directory (default: ./scenarios if present, else embedded fixtures)")
 	scenarioID := fs.String("scenario", "", "scenario family ID (optional if --case selects it)")
 	caseID := fs.String("case", "", "executable case_id")
 	outDir := fs.String("out", "", "output directory for evidence.jsonl, graph.json, report.json, report.html")
@@ -187,8 +241,14 @@ func runRehearse(args []string, stdout, stderr io.Writer) int {
 		return 2
 	}
 
+	scenFS, scenRoot, err := resolveScenarioSource(*scenariosDir)
+	if err != nil {
+		fmt.Fprintf(stderr, "error: %v\n", err)
+		return 2
+	}
 	res, err := simulator.Run(simulator.RunOptions{
-		ScenariosDir: *scenariosDir,
+		ScenariosDir: scenRoot,
+		ScenariosFS:  scenFS,
 		ScenarioID:   *scenarioID,
 		CaseID:       *caseID,
 		OutDir:       out,

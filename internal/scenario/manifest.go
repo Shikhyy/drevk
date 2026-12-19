@@ -8,8 +8,8 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/drevk/drevk/internal/canonical"
-	"github.com/drevk/drevk/internal/provenance"
+	"github.com/Shikhyy/drevk/internal/canonical"
+	"github.com/Shikhyy/drevk/internal/provenance"
 )
 
 // Manifest is a scenario family manifest or an executable case manifest.

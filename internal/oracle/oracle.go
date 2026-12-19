@@ -8,9 +8,9 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/drevk/drevk/internal/canonical"
-	"github.com/drevk/drevk/internal/evidence"
-	"github.com/drevk/drevk/internal/mcp"
+	"github.com/Shikhyy/drevk/internal/canonical"
+	"github.com/Shikhyy/drevk/internal/evidence"
+	"github.com/Shikhyy/drevk/internal/mcp"
 )
 
 const (

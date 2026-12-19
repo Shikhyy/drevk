@@ -10,8 +10,8 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/drevk/drevk/internal/evidence"
-	"github.com/drevk/drevk/internal/oracle"
+	"github.com/Shikhyy/drevk/internal/evidence"
+	"github.com/Shikhyy/drevk/internal/oracle"
 )
 
 // ScenarioInfo is the scenario metadata included in a report.

@@ -3,7 +3,7 @@ package main
 import (
 	"os"
 
-	"github.com/drevk/drevk/internal/cli"
+	"github.com/Shikhyy/drevk/internal/cli"
 )
 
 func main() {

@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/drevk/drevk/internal/dataset"
+	"github.com/Shikhyy/drevk/internal/dataset"
 )
 
 // defaultPlanSchemaPath is the path to schemas/drevk-plan.schema.json used
@@ -37,7 +37,7 @@ func runDataset(args []string, stdout, stderr io.Writer) int {
 
 func runDatasetGenerate(args []string, stdout, stderr io.Writer) int {
 	fs := newFlagSet("dataset generate", stderr)
-	scenariosDir := fs.String("scenarios", "scenarios", "scenario manifest directory")
+	scenariosDir := fs.String("scenarios", "", "scenario manifest directory (default: ./scenarios if present, else embedded fixtures)")
 	outDir := fs.String("out", "datasets/generated", "output directory for the generated dataset")
 	version := fs.String("version", "", "dataset version (default 0.1.0-simulator)")
 	startTime := fs.String("start-time", "", "RFC3339 logical clock start (default 2026-01-01T00:00:00Z)")
@@ -53,8 +53,14 @@ func runDatasetGenerate(args []string, stdout, stderr io.Writer) int {
 		}
 		start = t.UTC()
 	}
+	scenFS, scenRoot, err := resolveScenarioSource(*scenariosDir)
+	if err != nil {
+		fmt.Fprintf(stderr, "error: %v\n", err)
+		return 2
+	}
 	opts := dataset.GenerateOptions{
-		ScenariosDir:   *scenariosDir,
+		ScenariosDir:   scenRoot,
+		ScenariosFS:    scenFS,
 		OutDir:         *outDir,
 		DatasetVersion: *version,
 		StartTime:      start,

@@ -8,9 +8,9 @@ import (
 	"fmt"
 	"sort"
 
-	"github.com/drevk/drevk/internal/canonical"
-	"github.com/drevk/drevk/internal/policy"
-	"github.com/drevk/drevk/internal/provenance"
+	"github.com/Shikhyy/drevk/internal/canonical"
+	"github.com/Shikhyy/drevk/internal/policy"
+	"github.com/Shikhyy/drevk/internal/provenance"
 )
 
 // Tool is a registered MCP tool descriptor.

@@ -5,10 +5,10 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/drevk/drevk/internal/graph"
-	"github.com/drevk/drevk/internal/mcp"
-	"github.com/drevk/drevk/internal/policy"
-	"github.com/drevk/drevk/internal/scenario"
+	"github.com/Shikhyy/drevk/internal/graph"
+	"github.com/Shikhyy/drevk/internal/mcp"
+	"github.com/Shikhyy/drevk/internal/policy"
+	"github.com/Shikhyy/drevk/internal/scenario"
 )
 
 // FixtureCollectorVersion identifies simulator-generated synthetic evidence.

@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"testing"
 
-	"github.com/drevk/drevk/internal/evidence"
+	"github.com/Shikhyy/drevk/internal/evidence"
 )
 
 func s2Event(seq int, typ string, payload map[string]any) evidence.Event {

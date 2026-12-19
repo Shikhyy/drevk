@@ -8,9 +8,9 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/drevk/drevk/internal/canonical"
-	"github.com/drevk/drevk/internal/graph"
-	"github.com/drevk/drevk/internal/simulator"
+	"github.com/Shikhyy/drevk/internal/canonical"
+	"github.com/Shikhyy/drevk/internal/graph"
+	"github.com/Shikhyy/drevk/internal/simulator"
 )
 
 const promptInstruction = "Analyze the supplied defensive rehearsal evidence and return only one JSON object matching the dre-v1 incident-to-rehearsal plan schema. Reference only evidence IDs present in this package and graph IDs present in graph_slice. Use only actions listed in allowed_actions. Do not propose production mutations or external scanning."

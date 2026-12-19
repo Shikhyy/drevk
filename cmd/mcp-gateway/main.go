@@ -13,7 +13,7 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/drevk/drevk/internal/mcp"
+	"github.com/Shikhyy/drevk/internal/mcp"
 )
 
 func main() {

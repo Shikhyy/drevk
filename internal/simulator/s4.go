@@ -8,14 +8,14 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/drevk/drevk/internal/artifactverify"
-	"github.com/drevk/drevk/internal/canonical"
-	"github.com/drevk/drevk/internal/evidence"
-	"github.com/drevk/drevk/internal/graph"
-	"github.com/drevk/drevk/internal/mcp"
-	"github.com/drevk/drevk/internal/oracle"
-	"github.com/drevk/drevk/internal/report"
-	"github.com/drevk/drevk/internal/scenario"
+	"github.com/Shikhyy/drevk/internal/artifactverify"
+	"github.com/Shikhyy/drevk/internal/canonical"
+	"github.com/Shikhyy/drevk/internal/evidence"
+	"github.com/Shikhyy/drevk/internal/graph"
+	"github.com/Shikhyy/drevk/internal/mcp"
+	"github.com/Shikhyy/drevk/internal/oracle"
+	"github.com/Shikhyy/drevk/internal/report"
+	"github.com/Shikhyy/drevk/internal/scenario"
 )
 
 const (

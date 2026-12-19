@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/drevk/drevk/internal/provenance"
+	"github.com/Shikhyy/drevk/internal/provenance"
 )
 
 func arg(name string, value any, src provenance.Source) provenance.Argument {

@@ -7,9 +7,9 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/drevk/drevk/internal/canonical"
-	"github.com/drevk/drevk/internal/oracle"
-	"github.com/drevk/drevk/internal/scenario"
+	"github.com/Shikhyy/drevk/internal/canonical"
+	"github.com/Shikhyy/drevk/internal/oracle"
+	"github.com/Shikhyy/drevk/internal/scenario"
 )
 
 // Diagnostic check identifiers. They are versioned by DiagnosticContractVersion

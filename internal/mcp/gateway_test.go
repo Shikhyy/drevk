@@ -7,7 +7,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"github.com/drevk/drevk/internal/provenance"
+	"github.com/Shikhyy/drevk/internal/provenance"
 )
 
 func TestEmbeddedGatewayToolRegistryAndCalls(t *testing.T) {

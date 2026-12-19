@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
-	"path/filepath"
 	"sort"
 	"strings"
 
@@ -28,18 +27,34 @@ func LoadDir(dir string) (*Registry, error) {
 	if !info.IsDir() {
 		return nil, fmt.Errorf("scenario path %q is not a directory", dir)
 	}
+	return LoadFS(os.DirFS(dir), ".")
+}
+
+// LoadFS walks root inside fsys for YAML manifests using the same rules as
+// LoadDir. It allows callers to load scenarios from an embed.FS or any other
+// filesystem abstraction.
+func LoadFS(fsys fs.FS, root string) (*Registry, error) {
+	info, err := fs.Stat(fsys, root)
+	if err != nil {
+		return nil, fmt.Errorf("scenario directory: %w", err)
+	}
+	if !info.IsDir() {
+		return nil, fmt.Errorf("scenario path %q is not a directory", root)
+	}
 	reg := &Registry{families: map[string]Manifest{}, cases: map[string]Manifest{}}
 	var files []string
-	err = filepath.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {
+	err = fs.WalkDir(fsys, root, func(path string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}
 		if d.IsDir() {
 			return nil
 		}
-		ext := strings.ToLower(filepath.Ext(path))
-		if ext == ".yaml" || ext == ".yml" {
-			files = append(files, path)
+		if i := strings.LastIndexByte(path, '.'); i >= 0 {
+			ext := strings.ToLower(path[i:])
+			if ext == ".yaml" || ext == ".yml" {
+				files = append(files, path)
+			}
 		}
 		return nil
 	})
@@ -48,7 +63,11 @@ func LoadDir(dir string) (*Registry, error) {
 	}
 	sort.Strings(files)
 	for _, path := range files {
-		m, err := LoadFile(path)
+		b, err := fs.ReadFile(fsys, path)
+		if err != nil {
+			return nil, fmt.Errorf("read manifest %s: %w", path, err)
+		}
+		m, err := parseManifest(path, b)
 		if err != nil {
 			return nil, err
 		}
@@ -84,6 +103,10 @@ func LoadFile(path string) (Manifest, error) {
 	if err != nil {
 		return Manifest{}, fmt.Errorf("read manifest: %w", err)
 	}
+	return parseManifest(path, b)
+}
+
+func parseManifest(path string, b []byte) (Manifest, error) {
 	var m Manifest
 	dec := yaml.NewDecoder(strings.NewReader(string(b)))
 	dec.KnownFields(true)

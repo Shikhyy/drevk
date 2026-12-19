@@ -3,7 +3,7 @@ package oracle
 import (
 	"fmt"
 
-	"github.com/drevk/drevk/internal/evidence"
+	"github.com/Shikhyy/drevk/internal/evidence"
 )
 
 // evaluateRecoveryPostconditions evaluates the recovery rehearsal

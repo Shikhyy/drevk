@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"sort"
 
-	"github.com/drevk/drevk/internal/canonical"
+	"github.com/Shikhyy/drevk/internal/canonical"
 )
 
 // Source labels the origin of a value.
