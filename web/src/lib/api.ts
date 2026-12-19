@@ -119,8 +119,13 @@ export interface Graph {
   warnings?: string[];
 }
 
+// API paths are prefixed with the Vite base so the same bundle works at "/"
+// (drevk serve / dev server) and "/drevk/" (GitHub Pages project site, where
+// the API simply does not exist and the UI reports the engine as offline).
+const API_BASE = import.meta.env.BASE_URL.replace(/\/$/, '');
+
 async function req<T>(path: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(path, {
+  const res = await fetch(`${API_BASE}${path}`, {
     headers: { 'content-type': 'application/json' },
     ...init,
   });

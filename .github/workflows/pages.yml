@@ -1,13 +1,16 @@
 name: Pages
 
-# Publishes the static site in site/ to GitHub Pages.
-# Project path: https://shikyy.github.io/drevk/ — all site links are
-# relative so the same files work locally and under the project path.
+# Builds the React frontend in web/ and publishes it to GitHub Pages.
+# Project path: https://shikyy.github.io/drevk/ — the app is built with
+# base=/drevk/ so assets resolve under the project path. The REST API is
+# not hosted on Pages; application routes render their honest offline
+# states there. For the full local product run `drevk serve`.
 on:
   push:
     branches: [main]
     paths:
-      - 'site/**'
+      - 'web/**'
+      - 'internal/server/dist/**'
       - '.github/workflows/pages.yml'
   workflow_dispatch:
 
@@ -22,17 +25,27 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
-      - name: Site consistency checks
-        run: python3 scripts/check-site.py
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Build web app for Pages base path
+        working-directory: web
+        run: |
+          npm ci
+          npm run build -- --base=/drevk/
+      - name: SPA fallback for client-side routes
+        run: cp internal/server/dist/index.html internal/server/dist/404.html
       - uses: actions/configure-pages@983d7736d9b0ae728b81ab479565c72886d7745b # v5
       - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3
         with:
-          path: site/
+          path: internal/server/dist
   deploy:
     needs: build
     runs-on: ubuntu-latest

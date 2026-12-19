@@ -21,9 +21,11 @@ function ScrollTop() {
   return null;
 }
 
+const basename = import.meta.env.BASE_URL.replace(/\/$/, '') || '/';
+
 export default function App() {
   return (
-    <BrowserRouter>
+    <BrowserRouter basename={basename}>
       <ScrollTop />
       <Routes>
         <Route path="/" element={<SitePage><Landing /></SitePage>} />
