@@ -6,9 +6,9 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/drevk/drevk/internal/graph"
-	"github.com/drevk/drevk/internal/oracle"
-	"github.com/drevk/drevk/internal/simulator"
+	"github.com/Shikhyy/drevk/internal/graph"
+	"github.com/Shikhyy/drevk/internal/oracle"
+	"github.com/Shikhyy/drevk/internal/simulator"
 )
 
 func planBool(v any) bool {

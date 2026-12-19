@@ -1,0 +1,4 @@
+# Python dependencies for the research/eval tooling.
+# Go components have no Python dependencies (see go.mod).
+pyyaml==6.0.3
+jsonschema==4.26.0

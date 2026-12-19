@@ -9,21 +9,22 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"sort"
 	"strings"
 	"time"
 
-	"github.com/drevk/drevk/internal/canonical"
-	"github.com/drevk/drevk/internal/evidence"
-	"github.com/drevk/drevk/internal/graph"
-	"github.com/drevk/drevk/internal/mcp"
-	"github.com/drevk/drevk/internal/oracle"
-	"github.com/drevk/drevk/internal/policy"
-	"github.com/drevk/drevk/internal/provenance"
-	"github.com/drevk/drevk/internal/report"
-	"github.com/drevk/drevk/internal/scenario"
+	"github.com/Shikhyy/drevk/internal/canonical"
+	"github.com/Shikhyy/drevk/internal/evidence"
+	"github.com/Shikhyy/drevk/internal/graph"
+	"github.com/Shikhyy/drevk/internal/mcp"
+	"github.com/Shikhyy/drevk/internal/oracle"
+	"github.com/Shikhyy/drevk/internal/policy"
+	"github.com/Shikhyy/drevk/internal/provenance"
+	"github.com/Shikhyy/drevk/internal/report"
+	"github.com/Shikhyy/drevk/internal/scenario"
 )
 
 // DefaultStartTime is the deterministic logical clock origin for runs.
@@ -31,13 +32,19 @@ var DefaultStartTime = time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
 
 // RunOptions configures a scenario run.
 type RunOptions struct {
+	// ScenariosDir is the scenario directory. When ScenariosFS is set it is
+	// interpreted as a path inside that filesystem; otherwise it is an OS
+	// directory path.
 	ScenariosDir string
-	ScenarioID   string
-	CaseID       string
-	OutDir       string
-	RunID        string
-	Lab          Lab
-	StartTime    time.Time
+	// ScenariosFS optionally supplies the scenario files (for example an
+	// embed.FS). When nil, ScenariosDir is read from the OS filesystem.
+	ScenariosFS fs.FS
+	ScenarioID  string
+	CaseID      string
+	OutDir      string
+	RunID       string
+	Lab         Lab
+	StartTime   time.Time
 }
 
 // RunResult contains the completed journal, oracle outcome and report paths.
@@ -70,7 +77,13 @@ func Run(opts RunOptions) (*RunResult, error) {
 	if scenariosDir == "" {
 		scenariosDir = "scenarios"
 	}
-	reg, err := scenario.LoadDir(scenariosDir)
+	var reg *scenario.Registry
+	var err error
+	if opts.ScenariosFS != nil {
+		reg, err = scenario.LoadFS(opts.ScenariosFS, scenariosDir)
+	} else {
+		reg, err = scenario.LoadDir(scenariosDir)
+	}
 	if err != nil {
 		return nil, err
 	}

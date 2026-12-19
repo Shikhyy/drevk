@@ -6,14 +6,15 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"sort"
 	"strings"
 
-	"github.com/drevk/drevk/internal/canonical"
-	"github.com/drevk/drevk/internal/oracle"
-	"github.com/drevk/drevk/internal/scenario"
+	"github.com/Shikhyy/drevk/internal/canonical"
+	"github.com/Shikhyy/drevk/internal/oracle"
+	"github.com/Shikhyy/drevk/internal/scenario"
 	"github.com/santhosh-tekuri/jsonschema/v6"
 )
 
@@ -47,21 +48,33 @@ func (v *validator) issue(format string, args ...any) {
 	v.issues = append(v.issues, fmt.Sprintf(format, args...))
 }
 
-func compileSchema(path string) (*jsonschema.Schema, error) {
-	raw, err := os.ReadFile(path)
-	if err != nil {
-		return nil, err
-	}
+func compileSchema(name string, raw []byte) (*jsonschema.Schema, error) {
 	doc, err := jsonschema.UnmarshalJSON(bytes.NewReader(raw))
 	if err != nil {
 		return nil, err
 	}
-	name := filepath.Base(path)
 	c := jsonschema.NewCompiler()
 	if err := c.AddResource(name, doc); err != nil {
 		return nil, err
 	}
 	return c.Compile(name)
+}
+
+// loadSchemaBytes resolves a schema either from the OS filesystem (when
+// schemasFS is nil) or from an fs.FS such as the embedded asset filesystem.
+func loadSchemaBytes(schemasFS fs.FS, path string) (string, []byte, error) {
+	if schemasFS != nil {
+		raw, err := fs.ReadFile(schemasFS, path)
+		if err != nil {
+			return "", nil, err
+		}
+		return filepath.Base(path), raw, nil
+	}
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		return "", nil, err
+	}
+	return filepath.Base(path), raw, nil
 }
 
 func validateAgainstSchema(sch *jsonschema.Schema, raw []byte) error {
@@ -100,11 +113,19 @@ func ValidateDir(opts ValidateOptions) (*ValidationReport, error) {
 	if opts.PlanSchemaPath == "" || opts.RecordSchemaPath == "" {
 		return nil, errors.New("dataset: plan and record schema paths are required")
 	}
-	planSchema, err := compileSchema(opts.PlanSchemaPath)
+	planName, planRaw, err := loadSchemaBytes(opts.SchemasFS, opts.PlanSchemaPath)
+	if err != nil {
+		return nil, fmt.Errorf("dataset: read plan schema: %w", err)
+	}
+	planSchema, err := compileSchema(planName, planRaw)
 	if err != nil {
 		return nil, fmt.Errorf("dataset: compile plan schema: %w", err)
 	}
-	recSchema, err := compileSchema(opts.RecordSchemaPath)
+	recName, recRaw, err := loadSchemaBytes(opts.SchemasFS, opts.RecordSchemaPath)
+	if err != nil {
+		return nil, fmt.Errorf("dataset: read record schema: %w", err)
+	}
+	recSchema, err := compileSchema(recName, recRaw)
 	if err != nil {
 		return nil, fmt.Errorf("dataset: compile record schema: %w", err)
 	}

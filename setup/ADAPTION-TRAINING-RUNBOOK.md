@@ -1,5 +1,13 @@
 # Adaption Training Runbook for DREVK
 
+> **Status (2026-12-19):** stages through 8 are complete — dataset
+> `c7ffa339-f951-43c0-a6ca-8c94a70b8a65` (1,266 rows, raw import; Adaptive
+> Data rejected after audit), AutoScientist run
+> `5d62000e-c907-460c-bb3a-df43d3e02385` (Qwen3.5-4B LoRA, succeeded,
+> win-rate 0.8931), adapter published to HF/Kaggle. Stage 9 (independent
+> base-vs-adapter evaluation) is outstanding — Adaption serves no
+> fine-tuned checkpoints; see `MODEL_CARD.md` for the reproduction path.
+
 ## Preconditions
 
 - Simulator produces reproducible scenarios.

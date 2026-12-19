@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 220" role="img" aria-label="DREVK — security failures cross boundaries; evidence should cross them too">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#26231d"/>
+      <stop offset="1" stop-color="#1d1a15"/>
+    </linearGradient>
+    <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 0L10 5L0 10z" fill="#7fae8b"/>
+    </marker>
+  </defs>
+  <rect width="880" height="220" fill="url(#bg)"/>
+  <!-- hairline grid -->
+  <g stroke="#37332a" stroke-width="1">
+    <line x1="0" y1="55" x2="880" y2="55"/><line x1="0" y1="110" x2="880" y2="110"/><line x1="0" y1="165" x2="880" y2="165"/>
+    <line x1="440" y1="0" x2="440" y2="220"/>
+  </g>
+  <!-- wordmark -->
+  <text x="48" y="96" font-family="Georgia,'Times New Roman',serif" font-size="52" font-weight="600" letter-spacing="10" fill="#f2ecdf">DREVK</text>
+  <text x="50" y="128" font-family="ui-monospace,Menlo,monospace" font-size="13" letter-spacing="3" fill="#a89f8b">DETERMINISTIC CROSS-PLANE SECURITY REHEARSAL</text>
+  <text x="50" y="158" font-family="Georgia,serif" font-size="17" font-style="italic" fill="#cfc7b4">Security failures cross boundaries.</text>
+  <text x="50" y="182" font-family="Georgia,serif" font-size="17" font-style="italic" fill="#7fae8b">Evidence should cross them too.</text>
+  <!-- evidence path motif -->
+  <g transform="translate(560,52)" font-family="ui-monospace,Menlo,monospace" font-size="9.5">
+    <rect x="0" y="0" width="270" height="120" rx="3" fill="none" stroke="#4a453a"/>
+    <text x="10" y="16" fill="#8d8570" letter-spacing="2">EVIDENCE PATH · JOURNALED</text>
+    <circle cx="34" cy="48" r="4" fill="#7fae8b"/>
+    <circle cx="110" cy="48" r="4" fill="#7fae8b"/>
+    <circle cx="186" cy="48" r="4" fill="#d98e4a"/>
+    <circle cx="252" cy="86" r="4" fill="#8f3226"/>
+    <path d="M38 48 H106 M114 48 H182 M190 48 C 210 48, 220 66, 244 80" fill="none" stroke="#7fae8b" stroke-width="1.4" stroke-dasharray="4 3" marker-end="url(#ah)"/>
+    <text x="22" y="66" fill="#a89f8b">agent</text>
+    <text x="98" y="66" fill="#a89f8b">mcp</text>
+    <text x="172" y="66" fill="#d9b877">verify</text>
+    <text x="222" y="104" fill="#d98d80">deny</text>
+    <text x="10" y="112" fill="#6d675a">ev-7f2c → ev-91ad → ev-sig-FAIL → ev-deny-77</text>
+  </g>
+  <!-- status strip -->
+  <g font-family="ui-monospace,Menlo,monospace" font-size="10" letter-spacing="1.5">
+    <text x="48" y="204" fill="#476b4a">ORACLE: PASS</text>
+    <text x="180" y="204" fill="#a89f8b">JOURNAL: HASH-CHAINED</text>
+    <text x="360" y="204" fill="#d9b877">MODEL: HYPOTHESIS ONLY</text>
+  </g>
+</svg>

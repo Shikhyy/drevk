@@ -3,7 +3,7 @@ package oracle
 import (
 	"testing"
 
-	"github.com/drevk/drevk/internal/evidence"
+	"github.com/Shikhyy/drevk/internal/evidence"
 )
 
 func s3Input(events []evidence.Event) Input {

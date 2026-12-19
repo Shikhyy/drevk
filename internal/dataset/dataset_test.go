@@ -11,10 +11,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/drevk/drevk/internal/canonical"
-	"github.com/drevk/drevk/internal/oracle"
-	"github.com/drevk/drevk/internal/scenario"
-	"github.com/drevk/drevk/internal/simulator"
+	"github.com/Shikhyy/drevk/internal/canonical"
+	"github.com/Shikhyy/drevk/internal/oracle"
+	"github.com/Shikhyy/drevk/internal/scenario"
+	"github.com/Shikhyy/drevk/internal/simulator"
 )
 
 const (

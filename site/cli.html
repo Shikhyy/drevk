@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CLI reference — DREVK</title>
+<meta name="description" content="DREVK CLI reference: list, rehearse, verify, report, graph, init, dataset, version — flags and exit codes.">
+<link rel="icon" href="assets/img/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="assets/css/site.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-head">
+  <div class="wrap">
+    <a class="brand" href="index.html">
+      <svg width="26" height="26" viewBox="0 0 34 34" fill="none" aria-hidden="true">
+        <rect x="1" y="1" width="32" height="32" rx="2" stroke="#b9af9c" stroke-width="1.5"/>
+        <path d="M8 24V10l9 8 9-8v14" stroke="#7fae8b" stroke-width="2" fill="none" stroke-linecap="square"/>
+        <circle cx="25" cy="9" r="2.2" fill="#d98e4a"/>
+      </svg>
+      <span><span class="word">DREVK</span><br><span class="sub">deterministic rehearsal</span></span>
+    </a>
+    <nav class="primary" aria-label="Primary">
+      <a href="index.html">Overview</a>
+      <a href="quickstart.html">Quickstart</a>
+      <a href="architecture.html">Architecture</a>
+      <a href="cli.html" aria-current="page">CLI</a>
+      <a href="security.html">Security</a>
+      <a href="research.html">Research</a>
+      <a href="install.html">Install</a>
+    </nav>
+  </div>
+</header>
+
+<main class="doc-body" id="main">
+<div class="wrap">
+  <p class="crumb"><a href="index.html">DREVK</a> / CLI reference</p>
+  <h1>CLI reference</h1>
+  <p style="font-size:17px;color:var(--ink-2)">The <code>drevk</code> binary is a single static executable. Scenario fixtures are embedded — every command below works from any directory. Pass <code>--dir</code>/<code>--scenarios</code> to override with a local directory.</p>
+
+  <h2>Commands</h2>
+  <table>
+    <thead><tr><th>Command</th><th>Purpose</th></tr></thead>
+    <tbody>
+      <tr><td class="mono">drevk list</td><td>List scenario families and executable cases</td></tr>
+      <tr><td class="mono">drevk rehearse</td><td>Run a scenario case; emit journal, graph, JSON + HTML report</td></tr>
+      <tr><td class="mono">drevk verify</td><td>Verify an evidence journal hash chain</td></tr>
+      <tr><td class="mono">drevk report</td><td>Summarize a completed run's report.json</td></tr>
+      <tr><td class="mono">drevk graph</td><td>Parse a Docker Compose file into a provenance graph</td></tr>
+      <tr><td class="mono">drevk init</td><td>Create a local .drevk workspace</td></tr>
+      <tr><td class="mono">drevk dataset</td><td>Generate / validate the oracle-labeled dataset</td></tr>
+      <tr><td class="mono">drevk version</td><td>Print version, commit and build date (<code>--json</code> for machine-readable)</td></tr>
+    </tbody>
+  </table>
+
+  <h2>drevk rehearse</h2>
+  <pre>drevk rehearse --case &lt;case-id&gt; [--scenario &lt;family&gt;] [--out dir]
+                [--run-id id] [--lab embedded|docker] [--gateway-url url]
+                [--start-time RFC3339] [--json] [--scenarios dir]</pre>
+  <table>
+    <thead><tr><th>Flag</th><th>Default</th><th>Notes</th></tr></thead>
+    <tbody>
+      <tr><td class="mono">--case</td><td>—</td><td>Executable case_id; selects its family automatically</td></tr>
+      <tr><td class="mono">--scenario</td><td>—</td><td>Family ID; required only if the family has multiple cases and no --case</td></tr>
+      <tr><td class="mono">--out</td><td>.drevk/runs/&lt;timestamp&gt;</td><td>Refuses to overwrite an existing journal</td></tr>
+      <tr><td class="mono">--lab</td><td>embedded</td><td><code>embedded</code> needs nothing; <code>docker</code> requires --gateway-url on loopback</td></tr>
+      <tr><td class="mono">--gateway-url</td><td>—</td><td>Loopback-only enforced (localhost, 127.0.0.1, ::1)</td></tr>
+      <tr><td class="mono">--start-time</td><td>2026-01-01T00:00:00Z</td><td>Deterministic logical clock for reproducible journals</td></tr>
+      <tr><td class="mono">--json</td><td>off</td><td>Print report.json to stdout instead of the summary</td></tr>
+      <tr><td class="mono">--scenarios</td><td>auto</td><td>Local manifest dir; default prefers ./scenarios then embedded fixtures</td></tr>
+    </tbody>
+  </table>
+  <p>Outputs: <code>evidence.jsonl</code> (hash-chained journal), <code>report.json</code>, <code>report.html</code>, <code>graph.json</code>.</p>
+
+  <h2>drevk verify</h2>
+  <pre>drevk verify --journal &lt;path&gt; [--json]</pre>
+  <p>Recomputes the journal's SHA-256 hash chain. Exit 0 when valid, 1 when the chain is broken or incomplete.</p>
+
+  <h2>drevk version</h2>
+  <pre>drevk version [--json]</pre>
+  <div class="term"><div class="bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="lbl">sh</span></div><pre><span class="c">$</span> drevk version --json
+{
+  "name": "drevk",
+  "version": "0.1.0",
+  "commit": "53bb0912977751a67f01754cffd022d728e1e7d5",
+  "date": "2026-12-19T14:56:55Z"
+}</pre></div>
+
+  <h2>Exit codes (rehearse)</h2>
+  <table>
+    <thead><tr><th>Code</th><th>Oracle result</th></tr></thead>
+    <tbody>
+      <tr><td class="mono">0</td><td>PASS</td></tr>
+      <tr><td class="mono">1</td><td>FAIL</td></tr>
+      <tr><td class="mono">2</td><td>UNKNOWN (or usage error)</td></tr>
+      <tr><td class="mono">3</td><td>NEEDS_HUMAN_REVIEW</td></tr>
+    </tbody>
+  </table>
+
+  <h2>Companion binary: mcp-gateway</h2>
+  <p>Release archives also include <code>mcp-gateway</code>, a restricted MCP gateway exposing the synthetic fixtures over stdio or a loopback HTTP endpoint. It exists so rehearsals can run against a real MCP transport instead of the embedded lab. See <code>docs/</code> in the repository for its flags.</p>
+</div>
+</main>
+
+<footer class="site-foot">
+  <div class="wrap">
+    <div>
+      <div class="brandline">DREVK</div>
+      <p style="font-size:13px;line-height:1.7;margin:0;max-width:34ch">Evidence-grounded diagnosis for agentic infrastructure. The model suggests; the oracle teaches; the validators dispose.</p>
+      <p class="fine">Apache-2.0 · github.com/Shikhyy/drevk · no telemetry</p>
+    </div>
+    <div class="cols">
+      <h4>Product</h4>
+      <a href="index.html">Overview</a>
+      <a href="quickstart.html">Quickstart</a>
+      <a href="install.html">Install</a>
+      <a href="cli.html">CLI reference</a>
+    </div>
+    <div class="cols">
+      <h4>Engineering</h4>
+      <a href="architecture.html">Architecture</a>
+      <a href="security.html">Security model</a>
+      <a href="research.html">Research</a>
+      <a href="troubleshooting.html">Troubleshooting</a>
+    </div>
+    <div class="cols">
+      <h4>Repository</h4>
+      <a href="https://github.com/Shikhyy/drevk">GitHub</a>
+      <a href="https://github.com/Shikhyy/drevk/blob/main/README.md">README</a>
+      <a href="https://github.com/Shikhyy/drevk/blob/main/docs/INSTALL.md">Install docs</a>
+      <a href="https://github.com/Shikhyy/drevk/blob/main/LICENSE">License</a>
+    </div>
+  </div>
+</footer>
+<script src="assets/js/site.js" defer></script>
+</body>
+</html>

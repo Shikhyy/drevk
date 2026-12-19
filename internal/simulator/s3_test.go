@@ -7,9 +7,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/drevk/drevk/internal/evidence"
-	"github.com/drevk/drevk/internal/graph"
-	"github.com/drevk/drevk/internal/oracle"
+	"github.com/Shikhyy/drevk/internal/evidence"
+	"github.com/Shikhyy/drevk/internal/graph"
+	"github.com/Shikhyy/drevk/internal/oracle"
 )
 
 func runS3Case(t *testing.T, caseID, outDir string) *RunResult {

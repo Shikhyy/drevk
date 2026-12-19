@@ -1,0 +1,85 @@
+# GoReleaser v2 configuration for DREVK.
+#
+# Produces versioned, static, cross-platform release archives with
+# checksums and SBOMs. Releases are only ever created from annotated
+# semver tags matching v*; snapshot builds are used for CI validation.
+version: 2
+
+project_name: drevk
+
+before:
+  hooks:
+    - go mod tidy
+    - go test ./...
+
+builds:
+  - id: drevk
+    main: ./cmd/drevk
+    binary: drevk
+    env:
+      - CGO_ENABLED=0
+    goos: [darwin, linux, windows]
+    goarch: [amd64, arm64]
+    flags: [-trimpath]
+    ldflags:
+      - -s -w
+      - -X github.com/Shikhyy/drevk/internal/cli.Version={{.Version}}
+      - -X github.com/Shikhyy/drevk/internal/cli.Commit={{.Commit}}
+      - -X github.com/Shikhyy/drevk/internal/cli.Date={{.Date}}
+  - id: mcp-gateway
+    main: ./cmd/mcp-gateway
+    binary: mcp-gateway
+    env:
+      - CGO_ENABLED=0
+    goos: [darwin, linux, windows]
+    goarch: [amd64, arm64]
+    flags: [-trimpath]
+    ldflags:
+      - -s -w
+      - -X github.com/Shikhyy/drevk/internal/cli.Version={{.Version}}
+      - -X github.com/Shikhyy/drevk/internal/cli.Commit={{.Commit}}
+      - -X github.com/Shikhyy/drevk/internal/cli.Date={{.Date}}
+
+archives:
+  - id: drevk
+    ids: [drevk, mcp-gateway]
+    formats: [tar.gz]
+    format_overrides:
+      - goos: windows
+        formats: [zip]
+    name_template: "{{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
+    files:
+      - LICENSE
+      - README.md
+    wrap_in_directory: true
+
+checksum:
+  name_template: "checksums.txt"
+  algorithm: sha256
+
+sboms:
+  - id: drevk
+    artifacts: archive
+    documents:
+      - "{{ .ProjectName }}_{{ .Version }}_{{ .ArtifactName }}.spdx.json"
+    cmd: syft
+    args: ["$artifact", "--output", "spdx-json=$document", "--enrich", "all"]
+
+changelog:
+  sort: asc
+  filters:
+    exclude:
+      - "^docs:"
+      - "^test:"
+      - "^ci:"
+      - "^chore:"
+
+release:
+  github:
+    owner: Shikhyy
+    name: drevk
+  # Create the release as a DRAFT. .github/workflows/release.yml then signs
+  # checksums.txt (cosign keyless), uploads the signature bundle, generates
+  # artifact attestations, and only then publishes the release. A signing or
+  # attestation failure leaves the release unpublished.
+  draft: true

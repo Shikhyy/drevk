@@ -20,10 +20,10 @@ DREVK combines:
   generate incidents and ground-truth labels from simulator state — never
   from an LLM judge.
 - **A reproducible dataset**: 1,692 validated rows with family-aware,
-  leakage-controlled splits and a sealed two-case test set.
-- **A benchmark harness** measuring classification accuracy, macro-F1,
+  leakage-controlled splits and a frozen two-case public test fixture.
+- **A benchmark harness** measuring schema-gated classification accuracy, macro-F1,
   decision accuracy, evidence-reference F1, safe-action and abstention
-  correctness, and unsupported-claim rate.
+  correctness, and unsupported-evidence-ref rate.
 - **A working demo** (`demo/diagnose.py`) that runs a frozen incident package
   through the model (or the deterministic oracle) and validates the structured
   plan against the dre-v1 contract.
@@ -43,12 +43,16 @@ enums and policy constraints; the model cannot authorize actions.
 
 - Training corpus: 1,266 oracle-verified dre-v1 rows (Adaption dataset
   `c7ffa339`), generated deterministically by the Go simulator; 0 rejected
-  rows; sealed two-case test set never used for training.
+  rows; frozen two-case public test fixture never used for training.
 - AutoScientist run `5d62000e` (Qwen3.5-4B, LoRA r16/alpha32, 1 epoch):
-  succeeded, **best win-rate 0.8931** vs untuned base (target 0.70),
-  final loss ≈ 0.011.
-- Untuned baseline (Qwen3.5-397B hosted): 0% dre-v1 classification accuracy
-  on 6 frozen + 24 held-out cases — the base model does not know the
-  diagnostic contract; it never emits unsafe actions (safe-action 30/30).
+  succeeded, **platform win-rate 0.8931** vs its untuned base (target
+  0.70), final loss ≈ 0.011. This is Adaption's internal metric; an
+  independent adapter run through our harness is outstanding.
+- Untuned baseline (Qwen3.5-397B hosted, corrected harness): 0% dre-v1
+  schema-valid rate and 0% schema-gated classification accuracy on 6
+  frozen + 24 held-out cases — the base model does not emit the diagnostic
+  contract (zeros measure contract non-compliance, not reasoning quality).
+  (Superseded harness versions reported inflated safe-action scores;
+  corrected metrics in `metrics/*-v2.json`.)
 - Fine-tuned adapter published on Hugging Face and Kaggle (both verified
   public).

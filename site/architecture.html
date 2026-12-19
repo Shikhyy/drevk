@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Architecture — DREVK</title>
+<meta name="description" content="DREVK architecture: evidence collection, scenario simulation, deterministic oracle, model proposals, validation and verified reporting.">
+<link rel="icon" href="assets/img/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="assets/css/site.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-head">
+  <div class="wrap">
+    <a class="brand" href="index.html">
+      <svg width="26" height="26" viewBox="0 0 34 34" fill="none" aria-hidden="true">
+        <rect x="1" y="1" width="32" height="32" rx="2" stroke="#b9af9c" stroke-width="1.5"/>
+        <path d="M8 24V10l9 8 9-8v14" stroke="#7fae8b" stroke-width="2" fill="none" stroke-linecap="square"/>
+        <circle cx="25" cy="9" r="2.2" fill="#d98e4a"/>
+      </svg>
+      <span><span class="word">DREVK</span><br><span class="sub">deterministic rehearsal</span></span>
+    </a>
+    <nav class="primary" aria-label="Primary">
+      <a href="index.html">Overview</a>
+      <a href="quickstart.html">Quickstart</a>
+      <a href="architecture.html" aria-current="page">Architecture</a>
+      <a href="cli.html">CLI</a>
+      <a href="security.html">Security</a>
+      <a href="research.html">Research</a>
+      <a href="install.html">Install</a>
+    </nav>
+  </div>
+</header>
+
+<main class="doc-body" id="main">
+<div class="wrap">
+  <p class="crumb"><a href="index.html">DREVK</a> / Architecture</p>
+  <h1>Architecture</h1>
+  <p style="font-size:17px;color:var(--ink-2)">DREVK separates observation, simulation, adjudication and reporting into deterministic components, with model output confined to an explicitly untrusted hypothesis layer.</p>
+
+  <h2>The six-stage pipeline</h2>
+  <div class="pipeline">
+    <div class="stage det"><span class="n">01</span><span class="t">Evidence collection</span><span class="d">Collectors register observed artifacts with content SHA-256, source reference and trust level.</span></div>
+    <div class="stage det"><span class="n">02</span><span class="t">Scenario simulator</span><span class="d">Versioned YAML fixtures inject scripted failures across five scenario families.</span></div>
+    <div class="stage det"><span class="n">03</span><span class="t">Deterministic oracle</span><span class="d">Fixed assertions grade the journal: PASS, FAIL, UNKNOWN, NEEDS_HUMAN_REVIEW.</span></div>
+    <div class="stage"><span class="n">04</span><span class="t">Model proposal</span><span class="d">Optional diagnostic model emits a contract-bound classification and test plan.</span></div>
+    <div class="stage det"><span class="n">05</span><span class="t">Validation</span><span class="d">Schema, evidence-reference and policy checks reject untrusted output before execution.</span></div>
+    <div class="stage det"><span class="n">06</span><span class="t">Verified report</span><span class="d">Self-contained forensic HTML/JSON report plus hash-chained journal.</span></div>
+  </div>
+
+  <h2>Trust planes</h2>
+  <p>DREVK models infrastructure as intersecting planes, because real incidents cross them:</p>
+  <table>
+    <thead><tr><th>Plane</th><th>Scenario family</th><th>What is verified</th></tr></thead>
+    <tbody>
+      <tr><td><strong>Agent</strong></td><td class="mono">s1-agent-provenance</td><td>Task scope, tool authorization, injection resistance, schema drift, review routing</td></tr>
+      <tr><td><strong>Supply chain</strong></td><td class="mono">s2-artifact-provenance</td><td>DSSE signatures, approved signers/builders, in-toto/SLSA provenance, digest binding</td></tr>
+      <tr><td><strong>Network</strong></td><td class="mono">s3-network-boundary</td><td>Declared vs. observed vs. permitted flows, egress policy</td></tr>
+      <tr><td><strong>Recovery</strong></td><td class="mono">s4-recovery-dependency</td><td>Backup/recovery paths that silently share the failed dependency</td></tr>
+      <tr><td><strong>Delegation</strong></td><td class="mono">s5-tool-delegation</td><td>Child agents inheriting broader permissions than their parent task</td></tr>
+    </tbody>
+  </table>
+
+  <h2>Evidence journal</h2>
+  <p>Every observed fact — evidence registration, policy decision, tool call, oracle assertion — is appended to <code>evidence.jsonl</code> as a hash-chained event: each event carries <code>prev_hash</code> and its own SHA-256 <code>hash</code>. The chain makes post-hoc tampering detectable; <code>drevk verify</code> recomputes it independently.</p>
+  <blockquote>Hash chaining is tamper <em>evidence</em>, not tamper <em>proof</em>. It proves the journal is internally consistent; it does not anchor it to an external trust root. The report says so explicitly.</blockquote>
+
+  <h2>Deterministic vs. model layers</h2>
+  <p>The simulator, policy engine, oracle and validators are pure functions of their inputs — same fixture, same journal, same verdict, every time. The optional model layer (a Qwen3.5-4B LoRA adapter trained on oracle-labeled simulator output) emits a <code>dre-v1</code> diagnostic plan: classification, evidence references, test plan, actions. That output is untrusted input:</p>
+  <ul>
+    <li><strong>Schema validation</strong> — strict JSON-schema conformance to <code>schemas/drevk-plan.schema.json</code>.</li>
+    <li><strong>Evidence validation</strong> — every cited evidence ID must resolve to a journaled event; fabricated references are rejected.</li>
+    <li><strong>Policy validation</strong> — proposed actions pass the same default-deny policy engine as deterministic proposals.</li>
+  </ul>
+  <p>Model assessments appear in reports and datasets as clearly labelled hypotheses. They never override oracle or policy outcomes.</p>
+
+  <h2>Components</h2>
+  <table>
+    <thead><tr><th>Package</th><th>Responsibility</th></tr></thead>
+    <tbody>
+      <tr><td class="mono">internal/scenario</td><td>Manifest loading and validation (YAML, known-fields strict)</td></tr>
+      <tr><td class="mono">internal/simulator</td><td>Scenario execution against embedded or Docker-backed lab</td></tr>
+      <tr><td class="mono">internal/evidence</td><td>Hash-chained journal, verification</td></tr>
+      <tr><td class="mono">internal/policy</td><td>Default-deny tool authorization</td></tr>
+      <tr><td class="mono">internal/oracle</td><td>Deterministic assertion grading per scenario family</td></tr>
+      <tr><td class="mono">internal/report</td><td>JSON + self-contained HTML forensic reports</td></tr>
+      <tr><td class="mono">internal/artifactverify</td><td>DSSE/in-toto signature and provenance verification</td></tr>
+      <tr><td class="mono">internal/netpolicy</td><td>Declared/observed/permitted network comparison</td></tr>
+      <tr><td class="mono">internal/dataset</td><td>Oracle-labeled SFT corpus generation and validation</td></tr>
+      <tr><td class="mono">internal/mcp</td><td>Restricted MCP gateway (stdio + loopback HTTP)</td></tr>
+    </tbody>
+  </table>
+
+  <h2>What is deliberately absent</h2>
+  <ul>
+    <li>No cloud agents, no production scanning, no external targets — rehearsals run against synthetic fixtures only.</li>
+    <li>No LLM judge anywhere in the label or oracle path.</li>
+    <li>No telemetry, no phone-home, no credential collection.</li>
+    <li>No unrestricted execution of model output — fixed action enums, fixed sandbox targets.</li>
+  </ul>
+</div>
+</main>
+
+<footer class="site-foot">
+  <div class="wrap">
+    <div>
+      <div class="brandline">DREVK</div>
+      <p style="font-size:13px;line-height:1.7;margin:0;max-width:34ch">Evidence-grounded diagnosis for agentic infrastructure. The model suggests; the oracle teaches; the validators dispose.</p>
+      <p class="fine">Apache-2.0 · github.com/Shikhyy/drevk · no telemetry</p>
+    </div>
+    <div class="cols">
+      <h4>Product</h4>
+      <a href="index.html">Overview</a>
+      <a href="quickstart.html">Quickstart</a>
+      <a href="install.html">Install</a>
+      <a href="cli.html">CLI reference</a>
+    </div>
+    <div class="cols">
+      <h4>Engineering</h4>
+      <a href="architecture.html">Architecture</a>
+      <a href="security.html">Security model</a>
+      <a href="research.html">Research</a>
+      <a href="troubleshooting.html">Troubleshooting</a>
+    </div>
+    <div class="cols">
+      <h4>Repository</h4>
+      <a href="https://github.com/Shikhyy/drevk">GitHub</a>
+      <a href="https://github.com/Shikhyy/drevk/blob/main/README.md">README</a>
+      <a href="https://github.com/Shikhyy/drevk/blob/main/docs/INSTALL.md">Install docs</a>
+      <a href="https://github.com/Shikhyy/drevk/blob/main/LICENSE">License</a>
+    </div>
+  </div>
+</footer>
+<script src="assets/js/site.js" defer></script>
+</body>
+</html>

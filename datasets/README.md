@@ -37,4 +37,10 @@ Do not commit `train.jsonl`, `validation.jsonl` or `test.jsonl` until you have c
 
 ## Adaption integration status
 
-The full Adaption workflow (seed dataset via Invent, upload `train.jsonl`, Adaptive Data, base baseline, AutoScientist recommendation) is documented in `setup/ADAPTION-TRAINING-RUNBOOK.md`. No credit-consuming Adaption step has been run; every such step requires explicit user approval with cost estimates first.
+The full Adaption workflow is documented in `setup/ADAPTION-TRAINING-RUNBOOK.md`.
+Completed: dataset `c7ffa339-f951-43c0-a6ca-8c94a70b8a65` (1,266 rows,
+raw import) and AutoScientist run `5d62000e-c907-460c-bb3a-df43d3e02385`
+(Qwen3.5-4B LoRA, succeeded, win-rate 0.8931). Adaptive Data augmentation
+was audited and rejected — see `research/adaption-audit/AUDIT.md`. Any
+further credit-consuming step still requires explicit user approval with
+cost estimates first. Release manifests: `datasets/release/`.

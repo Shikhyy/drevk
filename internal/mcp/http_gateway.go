@@ -6,7 +6,9 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
+	"net/url"
 	"strings"
 	"time"
 )
@@ -19,13 +21,33 @@ type HTTPGateway struct {
 	client   *http.Client
 }
 
-// NewHTTPGateway creates a gateway client for a local lab endpoint.
-func NewHTTPGateway(baseURL, serverID string) *HTTPGateway {
+// NewHTTPGateway creates a gateway client for a local lab endpoint. The
+// base URL must target a loopback address (localhost, 127.0.0.0/8 or ::1);
+// the gateway is a synthetic defensive lab and must never reach arbitrary
+// remote services.
+func NewHTTPGateway(baseURL, serverID string) (*HTTPGateway, error) {
+	u, err := url.Parse(strings.TrimRight(baseURL, "/"))
+	if err != nil {
+		return nil, fmt.Errorf("invalid gateway URL: %w", err)
+	}
+	if u.Scheme != "http" && u.Scheme != "https" {
+		return nil, fmt.Errorf("gateway URL must use http or https")
+	}
+	host := u.Hostname()
+	if host == "" {
+		return nil, fmt.Errorf("gateway URL must include a host")
+	}
+	if !strings.EqualFold(host, "localhost") {
+		ip := net.ParseIP(host)
+		if ip == nil || !ip.IsLoopback() {
+			return nil, fmt.Errorf("gateway URL must target a loopback address; refusing %q", host)
+		}
+	}
 	return &HTTPGateway{
-		baseURL:  strings.TrimRight(baseURL, "/"),
+		baseURL:  u.String(),
 		serverID: serverID,
 		client:   &http.Client{Timeout: 15 * time.Second},
-	}
+	}, nil
 }
 
 // ServerID implements Gateway. It discovers the server ID from /tools when not

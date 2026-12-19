@@ -4,7 +4,7 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/drevk/drevk/internal/mcp"
+	"github.com/Shikhyy/drevk/internal/mcp"
 )
 
 // Lab supplies the restricted MCP gateway and its execution state for a run.

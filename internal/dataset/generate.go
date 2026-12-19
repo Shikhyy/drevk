@@ -14,9 +14,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/drevk/drevk/internal/canonical"
-	"github.com/drevk/drevk/internal/scenario"
-	"github.com/drevk/drevk/internal/simulator"
+	"github.com/Shikhyy/drevk/internal/canonical"
+	"github.com/Shikhyy/drevk/internal/scenario"
+	"github.com/Shikhyy/drevk/internal/simulator"
 )
 
 var variantSuffixPattern = regexp.MustCompile(`(?i)([-_](?:v|variant|seed|run|sample|case)?[0-9]+)+$`)
@@ -233,7 +233,13 @@ func Generate(opts GenerateOptions) (*Manifest, error) {
 	if start.IsZero() {
 		start = simulator.DefaultStartTime
 	}
-	reg, err := scenario.LoadDir(scenariosDir)
+	var reg *scenario.Registry
+	var err error
+	if opts.ScenariosFS != nil {
+		reg, err = scenario.LoadFS(opts.ScenariosFS, scenariosDir)
+	} else {
+		reg, err = scenario.LoadDir(scenariosDir)
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -266,6 +272,7 @@ func Generate(opts GenerateOptions) (*Manifest, error) {
 		runDir := filepath.Join(tmp, "run")
 		run, err := simulator.Run(simulator.RunOptions{
 			ScenariosDir: scenariosDir,
+			ScenariosFS:  opts.ScenariosFS,
 			CaseID:       c.CaseID,
 			OutDir:       runDir,
 			RunID:        "run-" + c.CaseID,

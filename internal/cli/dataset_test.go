@@ -10,7 +10,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/drevk/drevk/internal/scenario"
+	"github.com/Shikhyy/drevk/internal/scenario"
 )
 
 const baselineSealedTestSHA256 = "3a65f961df3db49a9d8e6a18f517d5aa4efd09618f47b306e378aac3483df5ea"

@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Install — DREVK</title>
+<meta name="description" content="Install DREVK: one-command installer for macOS and Linux, PowerShell for Windows, Go install, checksum and signature verification.">
+<link rel="icon" href="assets/img/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="assets/css/site.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-head">
+  <div class="wrap">
+    <a class="brand" href="index.html">
+      <svg width="26" height="26" viewBox="0 0 34 34" fill="none" aria-hidden="true">
+        <rect x="1" y="1" width="32" height="32" rx="2" stroke="#b9af9c" stroke-width="1.5"/>
+        <path d="M8 24V10l9 8 9-8v14" stroke="#7fae8b" stroke-width="2" fill="none" stroke-linecap="square"/>
+        <circle cx="25" cy="9" r="2.2" fill="#d98e4a"/>
+      </svg>
+      <span><span class="word">DREVK</span><br><span class="sub">deterministic rehearsal</span></span>
+    </a>
+    <nav class="primary" aria-label="Primary">
+      <a href="index.html">Overview</a>
+      <a href="quickstart.html">Quickstart</a>
+      <a href="architecture.html">Architecture</a>
+      <a href="cli.html">CLI</a>
+      <a href="security.html">Security</a>
+      <a href="research.html">Research</a>
+      <a href="install.html" aria-current="page">Install</a>
+    </nav>
+  </div>
+</header>
+
+<main class="doc-body" id="main">
+<div class="wrap">
+  <p class="crumb"><a href="index.html">DREVK</a> / Install</p>
+  <h1>Installation</h1>
+  <p style="font-size:17px;color:var(--ink-2)">Prebuilt binaries for macOS (arm64, amd64), Linux (amd64, arm64) and Windows (amd64, arm64). Static builds — no runtime dependencies. The installer needs only <code>curl</code> (or PowerShell on Windows); it does not require Go.</p>
+
+  <h2>macOS &amp; Linux — one command</h2>
+  <div class="term"><div class="bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="lbl">sh</span></div><pre>curl -fsSL https://raw.githubusercontent.com/Shikhyy/drevk/main/install.sh | sh</pre></div>
+  <p>The installer resolves the latest stable GitHub release through the Releases API, downloads the matching archive and <code>checksums.txt</code>, verifies the SHA-256 checksum <em>before</em> extracting, validates archive paths, and installs atomically to <code>~/.local/bin</code>. Re-running upgrades in place.</p>
+  <p style="font-size:13.5px;color:var(--muted)"><strong>Note:</strong> the release pipeline is configured but the first tagged release has not been published yet — until a <code>v*</code> tag ships, use the Go install path below or build from source.</p>
+
+  <h3>Options</h3>
+  <table>
+    <thead><tr><th>Variable</th><th>Effect</th></tr></thead>
+    <tbody>
+      <tr><td class="mono">DREVK_VERSION</td><td>Pin a release, e.g. <code>DREVK_VERSION=v0.1.0</code> or <code>0.1.0</code></td></tr>
+      <tr><td class="mono">DREVK_INSTALL_DIR</td><td>Custom install directory (default <code>~/.local/bin</code>)</td></tr>
+    </tbody>
+  </table>
+  <p>No sudo, no PATH modification, no telemetry. If the install directory is not on your PATH the installer prints the export line for you.</p>
+
+  <h2>Windows — PowerShell</h2>
+  <div class="term"><div class="bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="lbl">powershell</span></div><pre>irm https://raw.githubusercontent.com/Shikhyy/drevk/main/install.ps1 | iex</pre></div>
+  <p>Same behavior: latest-release resolution, checksum verification before extraction, archive path validation, atomic install to <code>%LOCALAPPDATA%\drevk\bin</code>. Supports <code>$env:DREVK_VERSION</code> and <code>$env:DREVK_INSTALL_DIR</code>.</p>
+
+  <h2>From source (Go)</h2>
+  <div class="term"><div class="bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="lbl">sh</span></div><pre>go install github.com/Shikhyy/drevk/cmd/drevk@latest</pre></div>
+  <p>Builds the CLI from the public module path. GoReleaser is not required; version metadata defaults to a dev build. For reproducible release binaries prefer the installers above.</p>
+
+  <h2>Verify your download</h2>
+  <p>Every release publishes <code>checksums.txt</code> (SHA-256) and per-archive SPDX SBOMs, and the checksum file is signed with cosign keyless signing. GitHub artifact attestations cover the release assets.</p>
+  <h3>Checksum</h3>
+  <pre><span class="c"># after downloading drevk_&lt;version&gt;_&lt;os&gt;_&lt;arch&gt;.tar.gz and checksums.txt:</span>
+grep drevk_&lt;version&gt;_&lt;os&gt;_&lt;arch&gt;.tar.gz checksums.txt | shasum -a 256 -c -</pre>
+  <h3>Signature (cosign)</h3>
+  <pre>cosign verify-blob --bundle checksums.txt.sigstore.json checksums.txt</pre>
+  <p>Verification resolves the Fulcio certificate and Rekor transparency-log entry embedded in the bundle — proving the checksum file was signed by the release workflow's ephemeral key, bound to this repository and tag. Cosign fetches the Fulcio/Rekor roots itself; no key material is distributed with DREVK.</p>
+  <h3>Attestations</h3>
+  <pre>gh attestation verify dist/drevk_&lt;version&gt;_&lt;os&gt;_&lt;arch&gt;.tar.gz \
+  --repo Shikhyy/drevk</pre>
+  <p><strong>Integrity vs. provenance:</strong> a matching SHA-256 proves the file you downloaded is byte-identical to what the release produced — it says nothing about <em>who</em> produced it. Checksums alone do not authenticate the publisher. The cosign bundle and GitHub attestation supply that provenance: they bind the artifact to the repository, commit, tag and workflow identity via Sigstore's public transparency log.</p>
+
+  <h2>What gets installed</h2>
+  <ul>
+    <li><code>drevk</code> — the CLI (scenario fixtures embedded).</li>
+    <li><code>mcp-gateway</code> — the restricted MCP gateway for Docker-backed rehearsals.</li>
+  </ul>
+  <p>Both are static binaries. <code>drevk</code> core commands need nothing else — no Docker, no Python, no model.</p>
+</div>
+</main>
+
+<footer class="site-foot">
+  <div class="wrap">
+    <div>
+      <div class="brandline">DREVK</div>
+      <p style="font-size:13px;line-height:1.7;margin:0;max-width:34ch">Evidence-grounded diagnosis for agentic infrastructure. The model suggests; the oracle teaches; the validators dispose.</p>
+      <p class="fine">Apache-2.0 · github.com/Shikhyy/drevk · no telemetry</p>
+    </div>
+    <div class="cols">
+      <h4>Product</h4>
+      <a href="index.html">Overview</a>
+      <a href="quickstart.html">Quickstart</a>
+      <a href="install.html">Install</a>
+      <a href="cli.html">CLI reference</a>
+    </div>
+    <div class="cols">
+      <h4>Engineering</h4>
+      <a href="architecture.html">Architecture</a>
+      <a href="security.html">Security model</a>
+      <a href="research.html">Research</a>
+      <a href="troubleshooting.html">Troubleshooting</a>
+    </div>
+    <div class="cols">
+      <h4>Repository</h4>
+      <a href="https://github.com/Shikhyy/drevk">GitHub</a>
+      <a href="https://github.com/Shikhyy/drevk/blob/main/README.md">README</a>
+      <a href="https://github.com/Shikhyy/drevk/blob/main/docs/INSTALL.md">Install docs</a>
+      <a href="https://github.com/Shikhyy/drevk/blob/main/LICENSE">License</a>
+    </div>
+  </div>
+</footer>
+<script src="assets/js/site.js" defer></script>
+</body>
+</html>

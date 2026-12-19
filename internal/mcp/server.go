@@ -2,6 +2,7 @@ package mcp
 
 import (
 	"encoding/json"
+	"io"
 	"net/http"
 )
 
@@ -45,7 +46,8 @@ func Handler(gateway Gateway) http.Handler {
 			writeJSON(w, http.StatusBadRequest, map[string]any{"error": "invalid request body: " + err.Error()})
 			return
 		}
-		if dec.More() {
+		var extra any
+		if err := dec.Decode(&extra); err != io.EOF {
 			writeJSON(w, http.StatusBadRequest, map[string]any{"error": "invalid request body: trailing data"})
 			return
 		}

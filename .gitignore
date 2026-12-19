@@ -31,4 +31,4 @@ coverage/
 scenarios-v2/
 drevk
 research/adaption-audit/aug1118.jsonl
-datasets/generated-v2/
+datasets/generated*/

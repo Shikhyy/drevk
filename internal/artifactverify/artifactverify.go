@@ -16,7 +16,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/drevk/drevk/internal/canonical"
+	"github.com/Shikhyy/drevk/internal/canonical"
 )
 
 const (

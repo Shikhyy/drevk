@@ -7,7 +7,7 @@ import (
 	"fmt"
 	"sort"
 
-	"github.com/drevk/drevk/internal/provenance"
+	"github.com/Shikhyy/drevk/internal/provenance"
 )
 
 // Outcome is a deterministic policy decision.

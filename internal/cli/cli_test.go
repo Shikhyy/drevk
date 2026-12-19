@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/drevk/drevk/internal/report"
+	"github.com/Shikhyy/drevk/internal/report"
 )
 
 func runCLI(t *testing.T, args ...string) (int, string, string) {

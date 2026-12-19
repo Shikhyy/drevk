@@ -1,7 +1,7 @@
 package simulator
 
 import (
-	"github.com/drevk/drevk/internal/scenario"
+	"github.com/Shikhyy/drevk/internal/scenario"
 )
 
 // runS5 executes the S5 tool-delegation family using the shared local recovery

@@ -12,7 +12,7 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/drevk/drevk/internal/canonical"
+	"github.com/Shikhyy/drevk/internal/canonical"
 )
 
 const (

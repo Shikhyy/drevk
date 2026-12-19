@@ -4,8 +4,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/drevk/drevk/internal/evidence"
-	"github.com/drevk/drevk/internal/mcp"
+	"github.com/Shikhyy/drevk/internal/evidence"
+	"github.com/Shikhyy/drevk/internal/mcp"
 )
 
 func TestEvaluateFailsClosedOnMissingOrInvalidJournal(t *testing.T) {

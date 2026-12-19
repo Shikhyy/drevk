@@ -32,13 +32,37 @@ compound incidents, benign operations and insufficient-evidence abstention.
 
 ## Evaluation
 
-- Frozen sealed test set: 6 cases (`submission/frozen-evaluation.jsonl`).
-- Held-out variant sample: 24 cases across three held-out scenario cases.
-- Harness: `research/eval-harness/evaluate.py`.
-- Base-model baseline (Qwen3.5-397B hosted): see `metrics/` in the repo.
-- AutoScientist win-rate vs. untuned base: reported in the experiment record.
+- Frozen evaluation fixture: 6 cases (`submission/frozen-evaluation.jsonl`)
+  — 4 S3 frozen-validation cases plus 2 frozen public test fixtures. The
+  fixture is public in this repository; it is a fixed regression set, not a
+  secret blind test.
+- Held-out variant sample: 24 cases across three held-out scenario cases
+  (`submission/eval-extra-sample.jsonl`).
+- Harness: `research/eval-harness/evaluate.py` (35 evaluator unit tests in
+  `test_evaluate.py`; 4 variant-generator tests in `test_gen_variants.py`;
+  strict `dre-v1` JSON-schema validation).
+- Base-model baseline (hosted Qwen3.5-397B, rescored with the corrected
+  harness): `metrics/*-v2.json` — JSON parse ≈1.0 but dre-v1 schema-valid
+  rate 0.0, schema-gated classification accuracy 0.0 on both sets
+(22/132 evidence refs examined via recursive extraction; none unsupported).
+- Fine-tuned adapter: **not yet independently evaluated through this
+  harness.** Adaption does not serve fine-tuned checkpoints and no hosted
+  Qwen3.5-4B endpoint is available, so the only measured quality signal is
+  the AutoScientist platform win-rate (0.8931 vs. its untuned base on the
+  platform's held-out split, experiment `5d62000e`). This is a
+  platform-internal metric and is not comparable to harness accuracy.
+- To evaluate the adapter independently: serve `Qwen/Qwen3.5-4B` + this
+  adapter via vLLM/PEFT (`--enable-lora`) or an OpenAI-compatible endpoint,
+  then run `evaluate.py` with identical prompts and decoding (temperature 0,
+  `max_tokens` ≥ 16384 for reasoning models).
 
 ## Usage
+
+This card describes the **model artifact only**. Installing the `drevk`
+CLI (`install.sh`, `install.ps1`, or `go install`) does not download or
+require this adapter or its base model — the deterministic rehearsal
+experience is fully self-contained. Running the adapter requires
+separately obtaining `Qwen/Qwen3.5-4B` plus this LoRA adapter.
 
 Requires the base model `Qwen/Qwen3.5-4B`. Load as a PEFT adapter:
 
