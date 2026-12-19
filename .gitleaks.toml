@@ -1,0 +1,17 @@
+title = "DREVK gitleaks config"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Intentional fake secret fixtures used by the dataset secret-scanner tests"
+paths = [
+  '''internal/dataset/dataset_test\.go''',
+  '''internal/dataset/secrets\.go''',
+]
+regexes = [
+  '''AKIAABCDEFGHIJKLMNOP''',
+  '''sk-proj-abcdefghijklmnopqrstuvwxyz''',
+  '''ghp_abcdefghijklmnopqrstuvwxyz0123456789''',
+  '''xoxb-1234567890-abcdefghij''',
+]

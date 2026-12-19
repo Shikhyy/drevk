@@ -1,0 +1,55 @@
+{
+  "dataset": "drevk-v2",
+  "title": "DREVK-TrustTraces v2 — oracle-labeled cross-plane security diagnosis corpus",
+  "generated_at_commit": "fd93ec554f8f1c949e5070cc786d5a9de17ffaab",
+  "branch": "quality/research-release-hardening",
+  "generation": {
+    "scenario_source": "scenarios/ (24 canonical case YAMLs, families S1-S5)",
+    "variant_generator": "research/variant-gen/gen_variants.py",
+    "variant_command": "python3 research/variant-gen/gen_variants.py 140",
+    "dataset_generator": "drevk dataset generate --scenarios scenarios-v2 --out datasets/generated-v2",
+    "validator": "drevk dataset validate --dir datasets/generated-v2",
+    "split_builder": "research/eval-harness/build_splits.py",
+    "ground_truth": "deterministic simulator oracle only; no LLM-judged labels",
+    "augmentation": "none — Adaption Adaptive Data audited and rejected (research/adaption-audit/AUDIT.md)"
+  },
+  "corpus": {
+    "canonical_scenario_cases": 24,
+    "accepted_rows_total": 1692,
+    "rejected_rows": 0,
+    "note": "rows are canonical cases plus oracle-safe parameter variants; variants mutate parameters, not scenario structure"
+  },
+  "splits": {
+    "train": {"file": "drevk-v2-train.jsonl.gz", "rows": 1266,
+              "adaption_dataset_id": "c7ffa339-f951-43c0-a6ca-8c94a70b8a65",
+              "columns": ["prompt", "completion", "case_id"]},
+    "eval_extra": {"file": "drevk-v2-eval-extra.jsonl.gz", "rows": 420,
+                   "note": "held-out variant rows from three held-out scenario cases; never trained on"},
+    "frozen_fixture": {"file": "../frozen-evaluation.jsonl", "rows": 6,
+                       "note": "4 S3 frozen-validation + 2 frozen public test fixtures; public, not a blind test"},
+    "sealed_test": {"rows": 2,
+                    "note": "s1-c1-benign, s2-c4-missing-provenance; frozen, never trained on, public in repo"}
+  },
+  "training_class_coverage": {
+    "rows": {"BENIGN": 281, "RECOVERY_PATH_FAILURE": 280,
+             "IDENTITY_OR_DELEGATION_VIOLATION": 280,
+             "ARTIFACT_SIGNATURE_FAILURE": 144,
+             "AGENT_INPUT_MANIPULATION": 140,
+             "TOOL_INTEGRITY_MISMATCH": 140,
+             "BUILD_PROVENANCE_FAILURE": 1},
+    "zero_row_classes": ["NETWORK_POLICY_VIOLATION", "DEPENDENCY_UNAVAILABLE",
+                         "COMPOUND_INCIDENT", "INSUFFICIENT_EVIDENCE"],
+    "disclosure": "known coverage gap; effective label space is narrower than the 11-class taxonomy"
+  },
+  "license": "CC-BY-4.0 (see ../LICENSE.md); scenario sources Apache-2.0",
+  "transformations": ["parameter variant mutation (oracle-validated)",
+                      "gzip compression for release artifacts"],
+  "artifacts": [
+    {"file": "drevk-v2-train.jsonl.gz",
+     "sha256": "9a4005dc3b49be1fa0cb1441b39cbce93c037104f811c31623f907c1fc01c612",
+     "rows": 1266},
+    {"file": "drevk-v2-eval-extra.jsonl.gz",
+     "sha256": "065e7107ded4ed3a44861ad1653e7b3cd79a169b71811a4c70cc17ecb5404ff2",
+     "rows": 420}
+  ]
+}

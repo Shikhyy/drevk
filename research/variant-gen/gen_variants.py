@@ -161,6 +161,37 @@ def mutate_recovery(doc, k, rng):
     return doc
 
 
+def mutate_s2(doc, k, rng):
+    """Vary only unsigned policy metadata. Digests, signatures, key material
+    and the in-toto payload are never touched — the oracle rejects drift."""
+    p = doc.get("parameters", {}).get("artifact", {})
+    doc["case_id"] = f"{doc['case_id']}-v{k}"
+    doc["seed"] = int(doc.get("seed") or 200) + k * 7919 + 7
+    if doc.get("description"):
+        doc["description"] = doc["description"].rstrip(".") + f" (variant {k})."
+    signers = list(p.get("approved_signers") or [])
+    builders = list(p.get("approved_builders") or [])
+    # add benign extra approved identities; never add the violating identity
+    extra_signers = ["hotfix@drevk.test", "security@drevk.test", "release-ops@drevk.test"]
+    extra_builders = ["https://ci.drevk.test/builder/hotfix",
+                      "https://ci.drevk.test/builder/security",
+                      "https://ci.drevk.test/builder/release-ops"]
+    cur_signer_ids = {s.split("@", 1)[-1] for s in signers}
+    cur_builder_hosts = {b.split("/")[-2] if "/" in b else b for b in builders}
+    for _ in range(rng.randint(0, 2)):
+        cand = rng.choice(extra_signers)
+        if cand not in signers:
+            signers.append(cand)
+    for _ in range(rng.randint(0, 2)):
+        cand = rng.choice(extra_builders)
+        if cand not in builders:
+            builders.append(cand)
+    rng.shuffle(signers); rng.shuffle(builders)
+    p["approved_signers"] = signers
+    p["approved_builders"] = builders
+    return doc
+
+
 def mutate_s5(doc, k, rng):
     doc = mutate_recovery(doc, k, rng)
     d = doc["parameters"].get("delegation")
@@ -183,7 +214,7 @@ def mutate_s5(doc, k, rng):
 
 def main():
     per = int(sys.argv[1]) if len(sys.argv) > 1 else 0
-    counts = {"s1": per or 250, "s4": per or 120, "s5": per or 150}
+    counts = {"s1": per or 250, "s2": per or 100, "s4": per or 120, "s5": per or 150}
     # copy family manifests
     for fn in os.listdir(SRC):
         if fn.endswith(".yaml") and "-" in fn and not fn.startswith("s"):
@@ -210,9 +241,9 @@ def main():
             path = os.path.join(fdir, fn)
             doc = load_case(path)
             cid = doc["case_id"]
-            if cid in PINNED or fam in ("s2", "s3"):
-                # pinned cases must exist once, unchanged; s2 is crypto-bound;
-                # s3 overlaps the frozen evaluation set and stays canonical
+            if cid in PINNED or fam in ("s3",):
+                # pinned cases must exist once, unchanged; s3 overlaps the
+                # frozen evaluation set and stays canonical
                 dump_case(doc, os.path.join(DST, family_dir, fn))
                 written += 1
                 continue
@@ -225,6 +256,8 @@ def main():
                     var = mutate_s1(var, k, rng)
                 elif fam == "s5":
                     var = mutate_s5(var, k, rng)
+                elif fam == "s2":
+                    var = mutate_s2(var, k, rng)
                 else:
                     var = mutate_recovery(var, k, rng)
                 tags = var.setdefault("tags", [])
