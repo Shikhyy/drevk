@@ -25,6 +25,7 @@ import (
 	"github.com/Shikhyy/drevk/internal/oracle"
 	"github.com/Shikhyy/drevk/internal/report"
 	"github.com/Shikhyy/drevk/internal/scenario"
+	"github.com/Shikhyy/drevk/internal/server"
 	"github.com/Shikhyy/drevk/internal/simulator"
 )
 
@@ -50,6 +51,7 @@ Commands:
   graph     Parse a Docker Compose file into a provenance-preserving graph
   init      Create a local DREVK workspace directory
   dataset   Generate and validate the simulator dataset
+  serve     Serve the local web app and REST API (loopback only)
   version   Print version
 
 Run "drevk <command> --help" for command flags.
@@ -81,6 +83,8 @@ func Run(args []string, stdout, stderr io.Writer) int {
 		return runInit(args[1:], stdout, stderr)
 	case "dataset":
 		return runDataset(args[1:], stdout, stderr)
+	case "serve":
+		return runServe(args[1:], stdout, stderr)
 	default:
 		fmt.Fprintf(stderr, "unknown command %q\n\n", args[0])
 		fmt.Fprint(stderr, usageText)
@@ -440,6 +444,35 @@ func runGraph(args []string, stdout, stderr io.Writer) int {
 		}
 	}
 	fmt.Fprint(stdout, string(b))
+	return 0
+}
+
+func runServe(args []string, stdout, stderr io.Writer) int {
+	fs := newFlagSet("serve", stderr)
+	addr := fs.String("addr", "127.0.0.1:8642", "listen address (loopback only)")
+	dir := fs.String("dir", ".drevk", "workspace directory holding runs/")
+	scenariosDir := fs.String("scenarios", "", "scenario manifest directory (default: ./scenarios if present, else embedded fixtures)")
+	staticDir := fs.String("static", "", "frontend bundle directory (default: auto-detect web build output)")
+	if code, ok := parseFlags(fs, args); !ok {
+		return code
+	}
+	srv, err := server.New(server.Options{
+		Addr:         *addr,
+		Workspace:    *dir,
+		Version:      Version,
+		Commit:       Commit,
+		Date:         Date,
+		ScenariosDir: *scenariosDir,
+		StaticDir:    *staticDir,
+	})
+	if err != nil {
+		fmt.Fprintf(stderr, "error: %v\n", err)
+		return 2
+	}
+	if err := srv.Serve(); err != nil {
+		fmt.Fprintf(stderr, "error: %v\n", err)
+		return 1
+	}
 	return 0
 }
 

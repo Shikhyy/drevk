@@ -179,6 +179,12 @@ func VerifyFileJournal(path string) (VerifyResult, error) {
 	return result, nil
 }
 
+// ReadJournalFile returns the decoded events and verification result for a
+// journal file without opening it for append.
+func ReadJournalFile(path string) ([]Event, VerifyResult, error) {
+	return readJournalFile(path)
+}
+
 func readJournalFile(path string) ([]Event, VerifyResult, error) {
 	f, err := os.Open(path)
 	if err != nil {
