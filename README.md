@@ -103,12 +103,14 @@ than the 4B we fine-tuned. Metrics regenerated with the corrected harness
 | Unsupported-claim rate | 0% | 0% |
 | Abstention accuracy | 0/6 | 0/24 |
 
-The untuned frontier model is fluent and safe but does not know the `dre-v1`
-contract — it invents a plausible "rehearsal plan" schema instead, so no
-output passes schema validation and none can be credited with a correct
-classification, grounded evidence or verified-safe action. The capability is
-learned structure, not generic fluency. Raw predictions and metrics:
-`metrics/`.
+The untuned frontier model produces fluent JSON but does not emit the
+`dre-v1` contract — it invents a plausible "rehearsal plan" schema
+instead. Because every diagnostic metric is gated on schema validity,
+these zeros measure contract non-compliance, **not** reasoning quality;
+the model may well diagnose correctly in prose. What the benchmark shows
+is that `dre-v1` adherence is a *learned output contract*, not generic
+fluency. Raw predictions and metrics: `metrics/` (each metrics file
+carries a `scoring_note` explaining the gating).
 
 The fine-tuned adapter's quality is currently reported only via the
 AutoScientist platform win-rate (0.8931 vs. its untuned base on the

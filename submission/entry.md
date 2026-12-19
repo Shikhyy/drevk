@@ -49,8 +49,9 @@ enums and policy constraints; the model cannot authorize actions.
   0.70), final loss ≈ 0.011. This is Adaption's internal metric; an
   independent adapter run through our harness is outstanding.
 - Untuned baseline (Qwen3.5-397B hosted, corrected harness): 0% dre-v1
-  schema-valid rate and 0% classification accuracy on 6 frozen + 24
-  held-out cases — the base model does not know the diagnostic contract.
+  schema-valid rate and 0% contract-gated classification accuracy on 6
+  frozen + 24 held-out cases — the base model does not emit the diagnostic
+  contract (zeros measure contract non-compliance, not reasoning quality).
   (Superseded harness versions reported inflated safe-action scores;
   corrected metrics in `metrics/*-v2.json`.)
 - Fine-tuned adapter published on Hugging Face and Kaggle (both verified

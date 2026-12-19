@@ -18,9 +18,10 @@ Qwen3.5-4B trained with Adaption AutoScientist — (ii) a deterministic
 simulator and oracle that generates oracle-labeled ground truth for five
 scenario families, and (iii) a constrained `dre-v1` output contract enforced
 by deterministic validators. On a frozen evaluation set, the untuned
-frontier baseline (Qwen3.5-397B) achieves **0% classification accuracy** on
-the `dre-v1` diagnostic contract despite producing valid JSON on every
-input; the AutoScientist-trained adapter reaches a **0.8931 win-rate**
+frontier baseline (Qwen3.5-397B) achieves **0% dre-v1 schema validity and
+0% contract-gated classification accuracy** on a frozen evaluation set
+despite producing valid JSON on every input (the zeros measure contract
+non-compliance, not reasoning quality — §7.2); the AutoScientist-trained adapter reaches a **0.8931 win-rate**
 against its untuned base on the platform's held-out comparison. We release
 the model adapter, the 1,266-row training corpus, the evaluation harness,
 and a working demonstration under open licenses.
@@ -60,9 +61,9 @@ We make three contributions:
    leakage-controlled splits and a frozen public test fixture.
 3. **A trained specialist and honest evaluation**: a LoRA adapter trained
    via Adaption AutoScientist (platform win-rate 0.8931 vs. its base),
-   with the untuned frontier baseline scoring 0% on the diagnostic
-   contract under the corrected harness — quantifying that contract
-   adherence is *learned structure*, not generic fluency.
+   with the untuned frontier baseline scoring 0% dre-v1 schema validity
+   under the corrected harness — evidence that contract adherence is a
+   *trainable output format*, not generic fluency.
 
 A core design invariant runs through all three: **the model is not the
 enforcement point.** Model output is untrusted; deterministic validators
@@ -266,9 +267,12 @@ proposes a fabricated evidence reference — but it does not know the
 `dre-v1` contract. It emits a plausible but wrong "rehearsal plan"
 schema, so every output fails schema validation and every diagnostic
 field scores zero. Because no output is schema-valid, safe-action and
-abstention correctness cannot be credited either. This is the honest
-baseline: the task is not generic security QA; it is contract-bound
-diagnosis.
+abstention correctness cannot be credited either. We emphasize that all
+of these zeros are **contract-gated**: they record that the output is not
+a `dre-v1` plan, not that the underlying diagnosis was wrong — the
+baseline's prose reasoning may be reasonable while its serialization is
+incompatible. This is the honest baseline: the task is not generic
+security QA; it is contract-bound diagnosis.
 
 ### 7.3 Fine-tuned model
 

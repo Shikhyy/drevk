@@ -435,6 +435,12 @@ def main():
         "predicted_class_distribution": dict(dist),
         "macro_f1": sum(f1s) / len(f1s) if f1s else 0.0,
         "per_class": per_class,
+        "scoring_note": "classification, decision-proxy, evidence/action F1, "
+                        "safe-action and abstention scores are gated on dre-v1 "
+                        "schema validity: schema-invalid outputs score 0 by "
+                        "construction. A 0% classification score on an "
+                        "incompatible output contract is NOT evidence about "
+                        "the model's reasoning quality.",
     }
     with open(args.metrics, "w") as f:
         json.dump(metrics, f, indent=2)

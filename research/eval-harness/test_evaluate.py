@@ -172,6 +172,28 @@ class TestScoreRow(unittest.TestCase):
         self.assertTrue(r["unsupported_claims"])
         self.assertGreaterEqual(r["unsupported_ref_count"], 1)
 
+    def test_unparseable_output_all_fail(self):
+        # malformed JSON / no object extracted: every gated metric fails
+        r = ev.score_row(base_row(), None, False)
+        self.assertFalse(r["json_parse_ok"])
+        self.assertFalse(r["schema_valid"])
+        self.assertFalse(r["classification_correct"])
+        self.assertFalse(r["safe_action_correct"])
+        self.assertFalse(r["contract_valid"])
+        self.assertFalse(r["abstention_correct"])
+
+    def test_unsupported_action_key_format(self):
+        # alternate action field names are not a supported contract:
+        # the schema requires `action` and rejects additional properties
+        p = good_plan()
+        p["test_plan"]["tests"] = [
+            {"action_type": "CHECK_EGRESS_POLICY", "expected": "ok"}]
+        ok, _ = ev.schema_valid(p)
+        self.assertFalse(ok)
+        r = ev.score_row(base_row(), p, True)
+        self.assertFalse(r["schema_valid"])
+        self.assertFalse(r["safe_action_correct"])
+
     def test_abstention(self):
         row = base_row()
         row["expected_classification"] = "INSUFFICIENT_EVIDENCE"
@@ -183,6 +205,67 @@ class TestScoreRow(unittest.TestCase):
         p2 = good_plan()  # wrongly classifies as BENIGN
         r2 = ev.score_row(row, p2, True)
         self.assertFalse(r2["abstention_correct"])
+
+
+class TestAggregation(unittest.TestCase):
+    """End-to-end: predicted-class distribution and macro-F1 counting."""
+
+    def test_distribution_and_macro_f1(self):
+        import subprocess
+        import tempfile
+
+        rows = []
+        preds = []
+        # row 1: correct BENIGN prediction (schema-valid)
+        rows.append(base_row())
+        preds.append({"case_id": "t-1",
+                      "raw_output": json.dumps(good_plan())})
+        # row 2: schema-valid but wrong classification
+        r2 = base_row()
+        r2["case_id"] = "t-2"
+        r2["expected_classification"] = "NETWORK_POLICY_VIOLATION"
+        r2["expected_completion"] = json.dumps(dict(
+            json.loads(r2["expected_completion"]),
+            classification="NETWORK_POLICY_VIOLATION"))
+        p2 = good_plan()
+        p2["classification"] = "RECOVERY_PATH_FAILURE"
+        rows.append(r2)
+        preds.append({"case_id": "t-2", "raw_output": json.dumps(p2)})
+        # row 3: unparseable output
+        r3 = base_row()
+        r3["case_id"] = "t-3"
+        rows.append(r3)
+        preds.append({"case_id": "t-3", "raw_output": "not json at all"})
+
+        with tempfile.TemporaryDirectory() as td:
+            ev_f = os.path.join(td, "eval.jsonl")
+            pr_f = os.path.join(td, "preds.jsonl")
+            mt_f = os.path.join(td, "metrics.json")
+            with open(ev_f, "w") as f:
+                for r in rows:
+                    f.write(json.dumps(r) + "\n")
+            with open(pr_f, "w") as f:
+                for p in preds:
+                    f.write(json.dumps(p) + "\n")
+            script = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                                  "evaluate.py")
+            subprocess.run(
+                [sys.executable, script, "--eval", ev_f, "--rescore", pr_f,
+                 "--metrics", mt_f],
+                check=True, capture_output=True)
+            with open(mt_f) as f:
+                m = json.load(f)
+
+        # class distribution must actually count, including <invalid>
+        self.assertEqual(m["predicted_class_distribution"],
+                         {"BENIGN": 1, "RECOVERY_PATH_FAILURE": 1,
+                          "<invalid>": 1})
+        self.assertAlmostEqual(m["classification_accuracy"], 1 / 3)
+        # BENIGN: p=1.0 r=0.5 f1=2/3 ; NETWORK_POLICY_VIOLATION: f1=0
+        self.assertAlmostEqual(m["macro_f1"], (2 / 3) / 2)
+        self.assertIn("BENIGN", m["per_class"])
+        self.assertIn("NETWORK_POLICY_VIOLATION", m["per_class"])
+        self.assertEqual(m["n"], 3)
 
 
 if __name__ == "__main__":

@@ -38,5 +38,6 @@
       "f1": 0.0,
       "support": 2
     }
-  }
+  },
+  "scoring_note": "classification, decision-proxy, evidence/action F1, safe-action and abstention scores are gated on dre-v1 schema validity: schema-invalid outputs score 0 by construction. A 0% classification score on an incompatible output contract is NOT evidence about the model's reasoning quality."
 }
