@@ -78,6 +78,8 @@ release:
   github:
     owner: Shikhyy
     name: drevk
-  # Signing and attestation happen in .github/workflows/release.yml after
-  # the archives are published: cosign sign-blob over checksums.txt and
-  # GitHub artifact attestations for every release asset.
+  # Create the release as a DRAFT. .github/workflows/release.yml then signs
+  # checksums.txt (cosign keyless), uploads the signature bundle, generates
+  # artifact attestations, and only then publishes the release. A signing or
+  # attestation failure leaves the release unpublished.
+  draft: true

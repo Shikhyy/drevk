@@ -58,3 +58,7 @@ jobs:
             dist/*.zip
             dist/checksums.txt
             dist/*.spdx.json
+      - name: Publish release (only after signing and attestation succeed)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release edit "${{ github.ref_name }}" --draft=false

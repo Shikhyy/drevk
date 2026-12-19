@@ -10,3 +10,10 @@ import "embed"
 //
 //go:embed scenarios
 var Scenarios embed.FS
+
+// Schemas contains the JSON schemas used to validate dataset plans and
+// training records, so `drevk dataset validate` also works from an installed
+// binary outside a repository checkout.
+//
+//go:embed schemas
+var Schemas embed.FS

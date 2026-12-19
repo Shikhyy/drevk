@@ -14,8 +14,9 @@ BINDIR="$WORK/bin"
 RUNDIR="$WORK/elsewhere"
 mkdir -p "$BINDIR" "$RUNDIR"
 
-# Build with the same ldflags shape used by release builds.
-CGO_ENABLED=0 go build -trimpath \
+# Build with the same ldflags shape used by release builds. `go -C` runs the
+# build inside the module regardless of the caller's working directory.
+CGO_ENABLED=0 go -C "$ROOT" build -trimpath \
   -ldflags "-s -w \
     -X github.com/Shikhyy/drevk/internal/cli.Version=0.0.0-test \
     -X github.com/Shikhyy/drevk/internal/cli.Commit=testcommit \

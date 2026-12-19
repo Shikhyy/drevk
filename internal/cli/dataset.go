@@ -3,10 +3,13 @@ package cli
 import (
 	"fmt"
 	"io"
+	"io/fs"
+	"os"
 	"sort"
 	"strings"
 	"time"
 
+	drevkassets "github.com/Shikhyy/drevk"
 	"github.com/Shikhyy/drevk/internal/dataset"
 )
 
@@ -80,18 +83,46 @@ func runDatasetGenerate(args []string, stdout, stderr io.Writer) int {
 	return 0
 }
 
+// resolveSchemaSource picks where the plan/record JSON schemas are read
+// from. Explicitly passed paths are always honoured as OS paths. Otherwise a
+// ./schemas directory in the working directory wins (repository checkout);
+// failing that the schemas embedded in the binary are used, so
+// `drevk dataset validate` also works from an installed binary.
+func resolveSchemaSource(planFlag, recordFlag string) (planPath, recordPath string, schemasFS fs.FS, err error) {
+	if planFlag != "" || recordFlag != "" {
+		planPath, recordPath = planFlag, recordFlag
+		if planPath == "" {
+			planPath = defaultPlanSchemaPath
+		}
+		if recordPath == "" {
+			recordPath = defaultRecordSchemaPath
+		}
+		return planPath, recordPath, nil, nil
+	}
+	if info, statErr := os.Stat("schemas"); statErr == nil && info.IsDir() {
+		return defaultPlanSchemaPath, defaultRecordSchemaPath, nil, nil
+	}
+	return "schemas/drevk-plan.schema.json", "schemas/training-record.schema.json", drevkassets.Schemas, nil
+}
+
 func runDatasetValidate(args []string, stdout, stderr io.Writer) int {
 	fs := newFlagSet("dataset validate", stderr)
 	dir := fs.String("dir", "datasets/generated", "dataset directory")
-	planSchemaPath := fs.String("plan-schema", defaultPlanSchemaPath, "path to drevk-plan.schema.json")
-	recordSchemaPath := fs.String("record-schema", defaultRecordSchemaPath, "path to training-record.schema.json")
+	planSchemaPath := fs.String("plan-schema", "", "path to drevk-plan.schema.json (default: ./schemas if present, else embedded)")
+	recordSchemaPath := fs.String("record-schema", "", "path to training-record.schema.json (default: ./schemas if present, else embedded)")
 	if code, ok := parseFlags(fs, args); !ok {
 		return code
 	}
+	planPath, recordPath, schemasFS, err := resolveSchemaSource(*planSchemaPath, *recordSchemaPath)
+	if err != nil {
+		fmt.Fprintf(stderr, "error: %v\n", err)
+		return 2
+	}
 	report, err := dataset.ValidateDir(dataset.ValidateOptions{
 		Dir:              *dir,
-		PlanSchemaPath:   *planSchemaPath,
-		RecordSchemaPath: *recordSchemaPath,
+		PlanSchemaPath:   planPath,
+		RecordSchemaPath: recordPath,
+		SchemasFS:        schemasFS,
 	})
 	if err != nil {
 		if ve, ok := err.(*dataset.ValidationError); ok {

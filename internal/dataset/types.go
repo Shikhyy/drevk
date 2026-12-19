@@ -327,6 +327,10 @@ type ValidateOptions struct {
 	Dir              string
 	PlanSchemaPath   string
 	RecordSchemaPath string
+	// SchemasFS optionally supplies the schema files (for example the
+	// embedded asset filesystem). When nil, schema paths are read from the
+	// OS filesystem.
+	SchemasFS fs.FS
 }
 
 // LeakageAudit summarizes leakage and duplication checks.

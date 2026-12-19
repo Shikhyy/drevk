@@ -9,6 +9,18 @@
 #
 # Installs the drevk and mcp-gateway binaries only. No telemetry, no
 # credentials, no PATH modification. Re-running upgrades in place.
+#
+# Security notes:
+#   - DREVK_VERSION is validated as a strict semver tag before it is used
+#     in any URL.
+#   - The archive checksum is verified BEFORE extraction; a mismatch aborts.
+#   - Archive entries are rejected if they contain absolute paths, parent
+#     traversal, backslash tricks, or non-regular types (symlinks etc.).
+#   - Both binaries are staged and validated before either replaces an
+#     existing installation.
+#   - checksums.txt proves byte-integrity only, NOT publisher identity.
+#     When cosign is installed the published Sigstore bundle is verified;
+#     otherwise verification instructions are printed.
 [CmdletBinding()]
 param()
 
@@ -27,6 +39,11 @@ $arch = switch ($env:PROCESSOR_ARCHITECTURE) {
     }
 }
 
+function Test-DrevkTag {
+    param([string]$Tag)
+    return $Tag -match '^v?[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?(\+[0-9A-Za-z.-]+)?$'
+}
+
 $version = $env:DREVK_VERSION
 if ([string]::IsNullOrWhiteSpace($version)) {
     Write-Host 'drevk: resolving latest stable release...' -ForegroundColor DarkGray
@@ -40,8 +57,8 @@ if ([string]::IsNullOrWhiteSpace($version)) {
 } elseif ($version -notmatch '^v') {
     $version = "v$version"
 }
-if ([string]::IsNullOrWhiteSpace($version)) {
-    Write-Error 'drevk: release tag is empty'
+if ([string]::IsNullOrWhiteSpace($version) -or -not (Test-DrevkTag $version)) {
+    Write-Error "drevk: invalid release tag '$version'; refusing to use it in download URLs"
     exit 1
 }
 
@@ -76,26 +93,58 @@ try {
     }
     $actual = (Get-FileHash -Algorithm SHA256 -Path $zipPath).Hash.ToLowerInvariant()
     if ($expected -ne $actual) {
-        Write-Error "drevk: checksum mismatch for $tarball`n  expected: $expected`n  actual:   $actual"
+        Write-Error "drevk: checksum mismatch for $tarball`n  expected: $expected`n  actual:   $actual`nchecksums.txt proves byte-integrity only; a mismatch means the download is not what the release produced."
         exit 1
     }
     Write-Host "drevk: checksum verified ($actual)" -ForegroundColor DarkGray
 
-    # Validate archive entry names before extraction: single top-level
-    # directory, no absolute paths, no parent traversal, forward slashes only.
+    # Optional publisher-provenance check: when cosign is installed, verify
+    # the published Sigstore bundle. A failed verification aborts install.
+    $cosign = Get-Command cosign -ErrorAction SilentlyContinue
+    if ($cosign) {
+        $bundlePath = Join-Path $work 'checksums.txt.sigstore.json'
+        try {
+            Invoke-WebRequest -Uri "$base/checksums.txt.sigstore.json" -OutFile $bundlePath -UseBasicParsing
+            & cosign verify-blob --bundle $bundlePath $sumsPath | Out-Null
+            if ($LASTEXITCODE -eq 0) {
+                Write-Host 'drevk: cosign provenance verified for checksums.txt' -ForegroundColor DarkGray
+            } else {
+                Write-Error 'drevk: cosign verification FAILED for checksums.txt; refusing to install without verified provenance'
+                exit 1
+            }
+        } catch {
+            Write-Warning "drevk: signature bundle unavailable for ${version}; install proceeds on checksum integrity only (not publisher auth)"
+        }
+    } else {
+        Write-Host 'drevk: note: cosign not found — checksum verified (integrity only).' -ForegroundColor DarkGray
+        Write-Host '       To verify publisher provenance: cosign verify-blob --bundle checksums.txt.sigstore.json checksums.txt'
+    }
+
+    # Validate archive entry names and types before extraction: single
+    # top-level directory, forward slashes only, no absolute paths, no parent
+    # traversal, and no link/device entries (unix mode file-type bits).
     Add-Type -AssemblyName System.IO.Compression.FileSystem
     $zip = [System.IO.Compression.ZipFile]::OpenRead($zipPath)
     try {
         $names = @($zip.Entries | ForEach-Object { $_.FullName })
+        if ($names.Count -eq 0) { Write-Error 'drevk: archive is empty; refusing to extract'; exit 1 }
         $prefix = ($names | Where-Object { $_ -match '/' } | Select-Object -First 1) -replace '/.*$', ''
         if (-not $prefix) { Write-Error 'drevk: archive layout unexpected; refusing to extract'; exit 1 }
-        foreach ($n in $names) {
-            $norm = $n -replace '\\', '/'
-            if ($norm -match '(^/|^[A-Za-z]:|(^|/)\.\./)') {
-                Write-Error "drevk: archive contains unsafe path: $n"; exit 1
+        foreach ($entry in $zip.Entries) {
+            $n = $entry.FullName -replace '\\', '/'
+            if ($n -match '(^/|^[A-Za-z]:|(^|/)\.\./)') {
+                Write-Error "drevk: archive contains unsafe path: $($entry.FullName)"; exit 1
             }
-            if ($norm -ne $prefix -and -not $norm.StartsWith("$prefix/")) {
+            if ($n -ne $prefix -and -not $n.StartsWith("$prefix/")) {
                 Write-Error "drevk: archive layout unexpected; refusing to extract"; exit 1
+            }
+            # Unix mode lives in the high 16 bits of ExternalAttributes.
+            $mode = ($entry.ExternalAttributes -shr 16) -band 0xFFFF
+            if ($mode -ne 0) {
+                $ftype = $mode -band 0xF000
+                if ($ftype -ne 0x8000 -and $ftype -ne 0x4000 -and $ftype -ne 0x0000) {
+                    Write-Error "drevk: archive contains non-regular entry (link/device): $($entry.FullName)"; exit 1
+                }
             }
         }
     } finally {
@@ -106,14 +155,21 @@ try {
     Expand-Archive -Path $zipPath -DestinationPath $extractDir -Force
     $payload = Join-Path $extractDir $prefix
 
-    New-Item -ItemType Directory -Path $installDir -Force | Out-Null
+    # Stage BOTH binaries before touching the install directory.
+    $stage = Join-Path $work 'stage'
+    New-Item -ItemType Directory -Path $stage -Force | Out-Null
     foreach ($bin in 'drevk', 'mcp-gateway') {
         $src = Join-Path $payload $bin
         if (-not (Test-Path $src)) { Write-Error "drevk: archive is missing $bin"; exit 1 }
+        Copy-Item $src (Join-Path $stage $bin) -Force
+    }
+
+    New-Item -ItemType Directory -Path $installDir -Force | Out-Null
+    foreach ($bin in 'drevk', 'mcp-gateway') {
         $dst = Join-Path $installDir "$bin.exe"
         # Atomic-ish install: write temp file then move over the target.
         $tmp = "$dst.tmp"
-        Copy-Item $src $tmp -Force
+        Copy-Item (Join-Path $stage $bin) $tmp -Force
         Move-Item -Force $tmp $dst
     }
 
@@ -133,7 +189,8 @@ try {
     Write-Host "  `$env:Path = `"$installDir;`$env:Path`""
     Write-Host '(or add it permanently via System > Environment Variables)'
     Write-Host ''
-    Write-Host 'Verify release integrity: see docs/INSTALL.md (checksums + cosign).'
+    Write-Host 'Release integrity is checksum-verified; publisher provenance is verified'
+    Write-Host 'via cosign/attestations when available — see docs/INSTALL.md.'
 } finally {
     Remove-Item -Recurse -Force $work -ErrorAction SilentlyContinue
 }

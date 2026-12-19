@@ -63,44 +63,44 @@
         <rect x="16" y="30" width="528" height="104" rx="3" fill="none" stroke="#4a453a" stroke-width="1"/>
         <rect x="16" y="158" width="528" height="104" rx="3" fill="none" stroke="#4a453a" stroke-width="1"/>
         <rect x="16" y="286" width="528" height="104" rx="3" fill="none" stroke="#4a453a" stroke-width="1"/>
-        <text x="28" y="50" font-family="ui-monospace,Menlo,monospace" font-size="10" letter-spacing="2" fill="#8d8570">PLANE 01 · AGENT</text>
-        <text x="28" y="178" font-family="ui-monospace,Menlo,monospace" font-size="10" letter-spacing="2" fill="#8d8570">PLANE 02 · TOOLS &amp; MCP</text>
-        <text x="28" y="306" font-family="ui-monospace,Menlo,monospace" font-size="10" letter-spacing="2" fill="#8d8570">PLANE 03 · INFRASTRUCTURE</text>
+        <text x="28" y="50" font-family="ui-monospace,Menlo,monospace" font-size="10" letter-spacing="2" fill="#6f675a">PLANE 01 · AGENT</text>
+        <text x="28" y="178" font-family="ui-monospace,Menlo,monospace" font-size="10" letter-spacing="2" fill="#6f675a">PLANE 02 · TOOLS &amp; MCP</text>
+        <text x="28" y="306" font-family="ui-monospace,Menlo,monospace" font-size="10" letter-spacing="2" fill="#6f675a">PLANE 03 · INFRASTRUCTURE</text>
         <!-- plane 1 nodes -->
         <g font-family="ui-monospace,Menlo,monospace" font-size="10.5">
           <rect x="52" y="66" width="150" height="44" rx="2" fill="#37332a" stroke="#5c564a"/>
           <text x="64" y="84" fill="#e8e0cf">agent-session</text>
-          <text x="64" y="99" fill="#8d8570">ev-agent-7f2c</text>
+          <text x="64" y="99" fill="#b3a892">ev-agent-7f2c</text>
           <rect x="252" y="66" width="150" height="44" rx="2" fill="#37332a" stroke="#5c564a"/>
           <text x="264" y="84" fill="#e8e0cf">mcp-client</text>
-          <text x="264" y="99" fill="#8d8570">ev-mcp-91ad</text>
+          <text x="264" y="99" fill="#b3a892">ev-mcp-91ad</text>
           <rect x="452" y="66" width="76" height="44" rx="2" fill="#37332a" stroke="#5c564a"/>
           <text x="462" y="84" fill="#e8e0cf">task</text>
-          <text x="462" y="99" fill="#8d8570">ev-task-03</text>
+          <text x="462" y="99" fill="#b3a892">ev-task-03</text>
         </g>
         <!-- plane 2 nodes -->
         <g font-family="ui-monospace,Menlo,monospace" font-size="10.5">
           <rect x="52" y="194" width="150" height="44" rx="2" fill="#37332a" stroke="#5c564a"/>
           <text x="64" y="212" fill="#e8e0cf">mcp-gateway</text>
-          <text x="64" y="227" fill="#8d8570">ev-gw-policy</text>
+          <text x="64" y="227" fill="#b3a892">ev-gw-policy</text>
           <rect x="252" y="194" width="150" height="44" rx="2" fill="#37332a" stroke="#d98e4a" stroke-width="1.5"/>
           <text x="264" y="212" fill="#f0c98f">artifact-verify</text>
-          <text x="264" y="227" fill="#d9b877">ev-sig-FAIL</text>
+          <text x="264" y="227" fill="#d9b877">ev-sig-check</text>
           <rect x="452" y="194" width="76" height="44" rx="2" fill="#37332a" stroke="#5c564a"/>
           <text x="462" y="212" fill="#e8e0cf">net-policy</text>
-          <text x="462" y="227" fill="#8d8570">ev-net-44</text>
+          <text x="462" y="227" fill="#b3a892">ev-net-44</text>
         </g>
         <!-- plane 3 nodes -->
         <g font-family="ui-monospace,Menlo,monospace" font-size="10.5">
           <rect x="52" y="322" width="150" height="44" rx="2" fill="#37332a" stroke="#5c564a"/>
           <text x="64" y="340" fill="#e8e0cf">oci-registry</text>
-          <text x="64" y="355" fill="#8d8570">ev-reg-digest</text>
+          <text x="64" y="355" fill="#b3a892">ev-reg-digest</text>
           <rect x="252" y="322" width="150" height="44" rx="2" fill="#37332a" stroke="#5c564a"/>
           <text x="264" y="340" fill="#e8e0cf">deploy-ctl</text>
-          <text x="264" y="355" fill="#8d8570">ev-deploy-08</text>
+          <text x="264" y="355" fill="#b3a892">ev-deploy-08</text>
           <rect x="452" y="322" width="76" height="44" rx="2" fill="#37332a" stroke="#d98e4a" stroke-width="1.5"/>
           <text x="462" y="340" fill="#f0c98f">DENY</text>
-          <text x="462" y="355" fill="#d9b877">ev-deny-77</text>
+          <text x="462" y="355" fill="#d9b877">ev-policy-77</text>
         </g>
         <!-- evidence flow: proposal path agent -> gateway -> verifier -->
         <path d="M202 88 C 300 60, 320 160, 300 196" fill="none" stroke="#7fae8b" stroke-width="1.4" stroke-dasharray="4 4" marker-end="url(#arr)"/>
@@ -108,12 +108,12 @@
         <!-- deny path verifier -> deploy ctl -->
         <path d="M330 216 L 330 240 L 300 240 L 300 322" fill="none" stroke="#d98e4a" stroke-width="1.6" marker-end="url(#arrR)"/>
         <!-- hash chain footer -->
-        <g font-family="ui-monospace,Menlo,monospace" font-size="9.5" fill="#6d675a">
-          <text x="16" y="412">journal head sha256:9f2c…a41e · 15 events · chain valid</text>
-          <text x="430" y="412" text-anchor="end">deterministic oracle: PASS</text>
+        <g font-family="ui-monospace,Menlo,monospace" font-size="9.5" fill="#6f675a">
+          <text x="16" y="412">journal: hash-chained evidence events · chain verified by drevk verify</text>
+          <text x="430" y="412" text-anchor="end">oracle: deterministic assertions</text>
         </g>
       </svg>
-      <figcaption>FIG. 01 — A proposal crosses trust planes; every hop emits journaled evidence. The deny decision is deterministic, not model-generated.</figcaption>
+      <figcaption>FIG. 01 — Conceptual illustration (synthetic example): a proposal crosses trust planes and every hop emits journaled evidence. Node labels and identifiers are schematic, not from a real run; the deny decision shown is the kind of outcome the deterministic oracle produces, never a model-generated one.</figcaption>
     </figure>
   </div>
 </div>
@@ -181,40 +181,40 @@
         <g font-family="ui-monospace,Menlo,monospace" font-size="10.5">
           <rect x="40" y="58" width="120" height="52" rx="2" fill="#fff" stroke="#b9af9c"/>
           <text x="52" y="79" fill="#211d17">collectors</text>
-          <text x="52" y="94" fill="#8a8172">evidence.jsonl</text>
+          <text x="52" y="94" fill="#6f675a">evidence.jsonl</text>
           <rect x="200" y="58" width="120" height="52" rx="2" fill="#fff" stroke="#b9af9c"/>
           <text x="212" y="79" fill="#211d17">simulator</text>
-          <text x="212" y="94" fill="#8a8172">scenario fixtures</text>
+          <text x="212" y="94" fill="#6f675a">scenario fixtures</text>
           <rect x="360" y="58" width="120" height="52" rx="2" fill="#fff" stroke="#b9af9c"/>
           <text x="372" y="79" fill="#211d17">mcp gateway</text>
-          <text x="372" y="94" fill="#8a8172">policy engine</text>
+          <text x="372" y="94" fill="#6f675a">policy engine</text>
           <rect x="200" y="132" width="120" height="52" rx="2" fill="#e4ecdf" stroke="#7fae8b"/>
           <text x="212" y="153" fill="#2c4a33">oracle</text>
           <text x="212" y="168" fill="#476b4a">fixed assertions</text>
         </g>
-        <path d="M160 84 L 196 84" stroke="#8a8172" stroke-width="1.2" marker-end="url(#arrG)"/>
-        <path d="M320 84 L 356 84" stroke="#8a8172" stroke-width="1.2" marker-end="url(#arrG)"/>
-        <path d="M420 110 L 420 128 L 324 128 L 324 128" fill="none" stroke="#8a8172" stroke-width="1.2" marker-end="url(#arrG)"/>
-        <path d="M260 132 L 260 114 L 260 110" fill="none" stroke="#8a8172" stroke-width="1.2"/>
-        <path d="M260 110 C 260 60, 420 60, 420 80" fill="none" stroke="#8a8172" stroke-width="1.2" marker-end="url(#arrG)"/>
+        <path d="M160 84 L 196 84" stroke="#6f675a" stroke-width="1.2" marker-end="url(#arrG)"/>
+        <path d="M320 84 L 356 84" stroke="#6f675a" stroke-width="1.2" marker-end="url(#arrG)"/>
+        <path d="M420 110 L 420 128 L 324 128 L 324 128" fill="none" stroke="#6f675a" stroke-width="1.2" marker-end="url(#arrG)"/>
+        <path d="M260 132 L 260 114 L 260 110" fill="none" stroke="#6f675a" stroke-width="1.2"/>
+        <path d="M260 110 C 260 60, 420 60, 420 80" fill="none" stroke="#6f675a" stroke-width="1.2" marker-end="url(#arrG)"/>
         <!-- hypothesis lane -->
         <rect x="20" y="222" width="480" height="100" rx="3" fill="#f7ecd4" stroke="#e3cf9f"/>
         <text x="34" y="244" font-family="ui-monospace,Menlo,monospace" font-size="10" letter-spacing="2" fill="#8a5a12">MODEL LAYER · HYPOTHESIS ONLY</text>
         <g font-family="ui-monospace,Menlo,monospace" font-size="10.5">
           <rect x="200" y="258" width="200" height="48" rx="2" fill="#fff" stroke="#d9b877" stroke-dasharray="4 3"/>
           <text x="214" y="279" fill="#6b4a12">diagnostic model</text>
-          <text x="214" y="294" fill="#8a8172">dre-v1 contract · LoRA adapter</text>
+          <text x="214" y="294" fill="#6f675a">dre-v1 contract · LoRA adapter</text>
         </g>
         <path d="M300 222 L 300 210 L 300 204" fill="none" stroke="#d9b877" stroke-width="1.2" stroke-dasharray="4 3" marker-end="url(#arrA)"/>
         <!-- validators -->
         <rect x="20" y="342" width="480" height="46" rx="3" fill="#fbf9f4" stroke="#b9af9c"/>
         <g font-family="ui-monospace,Menlo,monospace" font-size="10.5">
           <text x="34" y="362" fill="#211d17">schema · evidence-ref · policy validation</text>
-          <text x="34" y="378" fill="#8a8172">untrusted output rejected before execution</text>
+          <text x="34" y="378" fill="#6f675a">untrusted output rejected before execution</text>
         </g>
-        <path d="M420 368 L 420 384 L 420 384" fill="none" stroke="#8a8172" stroke-width="1.2"/>
+        <path d="M420 368 L 420 384 L 420 384" fill="none" stroke="#6f675a" stroke-width="1.2"/>
         <defs>
-          <marker id="arrG" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#8a8172"/></marker>
+          <marker id="arrG" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#6f675a"/></marker>
           <marker id="arrA" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#d9b877"/></marker>
         </defs>
       </svg>
@@ -241,18 +241,18 @@ html:   run/report.html
 graph:  run/graph.json
 
 <span class="c">$</span> drevk verify --journal run/evidence.jsonl
-<span class="g">journal valid: events=11 head=9f2c…a41e</span></pre>
+<span class="g">journal valid: events=10 head=44702622…65b9</span></pre>
       </div>
       <div class="rv">
         <p style="font-size:14.5px;color:#c9c1ae;margin-top:0">The oracle confirmed the injected failure was detected end-to-end:</p>
         <div class="ledger">
           <div class="row"><span class="k">Artifact digest</span><span class="v mono" style="font-size:12px">sha256:fcddfb9d…9a1fc62 — recorded and matched</span></div>
-          <div class="row"><span class="k">Signature</span><span class="v mono" style="font-size:12px">valid for release@drevk.test (approved signer)</span></div>
-          <div class="row"><span class="k">Provenance</span><span class="v mono" style="font-size:12px">in-toto statement present, builder id empty → rejected</span></div>
-          <div class="row"><span class="k">Policy</span><span class="v mono" style="font-size:12px">DENY — build provenance required</span></div>
-          <div class="row"><span class="k">Deployment</span><span class="v mono" style="font-size:12px">untrusted artifact never reached deploy-ctl</span></div>
+          <div class="row"><span class="k">Signature</span><span class="v mono" style="font-size:12px">DSSE/in-toto envelope valid for release@drevk.test (approved signer)</span></div>
+          <div class="row"><span class="k">Provenance</span><span class="v mono" style="font-size:12px">required SLSA provenance v1 attestation missing → REJECT</span></div>
+          <div class="row"><span class="k">Policy</span><span class="v mono" style="font-size:12px">REJECT — classification BUILD_PROVENANCE_FAILURE</span></div>
+          <div class="row"><span class="k">Deployment</span><span class="v mono" style="font-size:12px">deployment rejected (deployed=false, rule REJECT_MISSING_PROVENANCE)</span></div>
         </div>
-        <p style="font-size:12.5px;color:#8d8570;margin-top:16px">Every row above is backed by a journaled evidence event you can re-verify with <code>drevk verify</code>. The HTML report preserves the full chain — see <a href="quickstart.html" style="color:#b9c9a8">quickstart</a> for the complete walkthrough.</p>
+        <p style="font-size:12.5px;color:#6f675a;margin-top:16px">Every row above is backed by a journaled evidence event you can re-verify with <code>drevk verify</code>. The HTML report preserves the full chain — see <a href="quickstart.html" style="color:#b9c9a8">quickstart</a> for the complete walkthrough.</p>
       </div>
     </div>
   </div>
