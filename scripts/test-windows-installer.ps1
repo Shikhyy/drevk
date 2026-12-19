@@ -108,8 +108,8 @@ try {
     # --- 2. invalid signature bundle -> fail closed, existing install preserved ---
     $i2 = Join-Path $work 'i2'
     New-Item -ItemType Directory -Path $i2 -Force | Out-Null
-    Set-Content (Join-Path $i2 'drevk.exe') 'OLD-DREVK'
-    Set-Content (Join-Path $i2 'mcp-gateway.exe') 'OLD-MCP'
+    [System.IO.File]::WriteAllText((Join-Path $i2 'drevk.exe'), 'OLD-DREVK')
+    [System.IO.File]::WriteAllText((Join-Path $i2 'mcp-gateway.exe'), 'OLD-MCP')
     $r2 = Invoke-Installer 'v0.0.1' $i2
     Check 'invalid bundle exits nonzero (fail closed)' ($r2.Code -ne 0)
     Check 'drevk.exe preserved after signature failure' ((Get-Content (Join-Path $i2 'drevk.exe') -Raw) -eq 'OLD-DREVK')
