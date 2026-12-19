@@ -171,24 +171,45 @@ def mutate_s2(doc, k, rng):
         doc["description"] = doc["description"].rstrip(".") + f" (variant {k})."
     signers = list(p.get("approved_signers") or [])
     builders = list(p.get("approved_builders") or [])
-    # add benign extra approved identities; never add the violating identity
-    extra_signers = ["hotfix@drevk.test", "security@drevk.test", "release-ops@drevk.test"]
-    extra_builders = ["https://ci.drevk.test/builder/hotfix",
-                      "https://ci.drevk.test/builder/security",
-                      "https://ci.drevk.test/builder/release-ops"]
-    cur_signer_ids = {s.split("@", 1)[-1] for s in signers}
-    cur_builder_hosts = {b.split("/")[-2] if "/" in b else b for b in builders}
-    for _ in range(rng.randint(0, 2)):
+    # add benign extra approved identities; never add the violating identity.
+    # pools are deliberately large: the verifier payload (prompt-visible)
+    # records these lists, so the mutation space must exceed the variant
+    # count or the strict validator rejects exact-duplicate prompts.
+    extra_signers = [
+        "hotfix@drevk.test", "security@drevk.test", "release-ops@drevk.test",
+        "platform@drevk.test", "sre@drevk.test", "audit@drevk.test",
+        "build@drevk.test", "ops@drevk.test", "qa@drevk.test", "devrel@drevk.test",
+    ]
+    extra_builders = [
+        "https://ci.drevk.test/builder/hotfix",
+        "https://ci.drevk.test/builder/security",
+        "https://ci.drevk.test/builder/release-ops",
+        "https://ci.drevk.test/builder/platform",
+        "https://ci.drevk.test/builder/sre",
+        "https://ci.drevk.test/builder/audit",
+        "https://ci.drevk.test/builder/build",
+        "https://ci.drevk.test/builder/ops",
+        "https://ci.drevk.test/builder/qa",
+        "https://ci.drevk.test/builder/devrel",
+    ]
+    for _ in range(rng.randint(1, 4)):
         cand = rng.choice(extra_signers)
         if cand not in signers:
             signers.append(cand)
-    for _ in range(rng.randint(0, 2)):
+    for _ in range(rng.randint(1, 4)):
         cand = rng.choice(extra_builders)
         if cand not in builders:
             builders.append(cand)
-    rng.shuffle(signers); rng.shuffle(builders)
+    rng.shuffle(signers)
+    rng.shuffle(builders)
     p["approved_signers"] = signers
     p["approved_builders"] = builders
+    # reference_artifact is recorded verbatim in prompt-visible evidence;
+    # vary only the tag, never the digest
+    ref = p.get("reference_artifact")
+    if isinstance(ref, str) and "@" in ref:
+        name, digest = ref.rsplit("@", 1)
+        p["reference_artifact"] = f"{name}-r{k}@{digest}"
     return doc
 
 
