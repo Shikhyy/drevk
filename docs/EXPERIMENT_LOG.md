@@ -69,6 +69,44 @@ S5 exercises:
 - Classification: IDENTITY_OR_DELEGATION_VIOLATION (derived from failed `tool-delegation-authorized` evidence)
 
 ### Expected runbook stages (after explicit approval)
-- **Stage 5**: Base baseline evaluation on frozen validation set
-- **Stage 6**: `recommend_autoscientist_hyperparameters` call
-- **Stage 7**: `create_autoscientist_run` (spends additional credits; requires explicit approval and estimate)
+- **Stage 5**: Base baseline evaluation on frozen validation set — done (hosted Qwen3.5-397B, `metrics/*-v2.json`)
+- **Stage 6**: `recommend_autoscientist_hyperparameters` call — superseded by direct run config
+- **Stage 7**: `create_autoscientist_run` — done
+
+## M5 — Variant corpus, AutoScientist training, evaluation (2026-12-19)
+
+### Dataset v2
+- `research/variant-gen/gen_variants.py` produces oracle-safe parameter
+  variants into `scenarios-v2` (s1/s2/s4/s5 families; s3 stays canonical —
+  it overlaps the frozen evaluation set).
+- `drevk dataset generate --scenarios scenarios-v2` → 1,692 accepted
+  rows, 0 rejected; `build_splits.py` → 1,266 train / 4 val / 420
+  eval-extra / 2 frozen test.
+- Adaptive Data augmentation audited and rejected: 98% of augmented rows
+  violated the `dre-v1` contract (`research/adaption-audit/AUDIT.md`);
+  corpus imported raw.
+
+### Training
+- Dataset `c7ffa339-f951-43c0-a6ca-8c94a70b8a65` ("drevk-m4-train-v3",
+  1,266 rows, prompt/completion).
+- AutoScientist run `5d62000e-c907-460c-bb3a-df43d3e02385`:
+  Qwen/Qwen3.5-4B, LoRA r16/α32/dropout 0, 1 epoch, lr 5e-5 cosine,
+  warmup 0.03, batch=max, train_on_inputs=false. Status `succeeded`
+  (~22 min), best win-rate **0.8931** (target 0.70), final loss ≈ 0.011.
+  Adapter published to HF + Kaggle.
+
+### Evaluation (corrected harness)
+- Baseline: hosted Qwen3.5-397B via Adaption inference API; frozen-6 +
+  held-out-24 predictions saved under `metrics/`; 4 truncated rows
+  re-fetched with `--max-tokens 16384`.
+- Harness v2 fixes: predicted-class distribution counting, vacuous
+  `all([])` safe-action pass, alternate evidence field names,
+  JSON-parse vs dre-v1-schema validity separation, per-class P/R/F1,
+  decision-proxy labeling. 19 unit tests.
+- Rescored metrics (`metrics/*-v2.json`): baseline JSON parse ≈1.0 but
+  dre-v1 schema-valid 0.0, classification 0.0 on both sets — the untuned
+  model does not emit the contract.
+- Known limitation: no served endpoint for the fine-tuned adapter or an
+  untuned 4B, so no controlled base-vs-adapter comparison exists; the
+  platform win-rate is reported separately and never mixed with harness
+  metrics.

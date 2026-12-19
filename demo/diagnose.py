@@ -149,12 +149,18 @@ def main():
     ap.add_argument("--dataset", default=os.path.join(REPO, "datasets", "generated"))
     ap.add_argument("--endpoint", default="http://127.0.0.1:8080")
     ap.add_argument("--model", default="local-model")
-    ap.add_argument("--api-key", default=None)
+    ap.add_argument("--api-key", default=None,
+                    help="API key; defaults to $DREVK_API_KEY, "
+                         "$ADAPTION_API_KEY or $OPENAI_API_KEY")
     ap.add_argument("--oracle-only", action="store_true",
                     help="print the deterministic oracle plan without calling a model")
     ap.add_argument("--raw", action="store_true", help="print raw model output")
     ap.add_argument("--max-tokens", type=int, default=8192)
     args = ap.parse_args()
+    if args.api_key is None:
+        args.api_key = (os.environ.get("DREVK_API_KEY")
+                        or os.environ.get("ADAPTION_API_KEY")
+                        or os.environ.get("OPENAI_API_KEY"))
 
     rec = load_case(args.dataset, args.case)
     if not rec:

@@ -61,7 +61,8 @@ schema-conformant, evidence-grounded and action-safe — or it is rejected.
 - **1,266 train rows** on Adaption (`c7ffa339`), raw import — Adaptive Data
   augmentation was audited and rejected: it corrupted the `dre-v1` contract
   on 98% of rows (`research/adaption-audit/AUDIT.md`).
-- Family-aware deterministic splits; sealed 2-case test set never trained on.
+- Family-aware deterministic splits; the 2-case test fixture is frozen and
+  public (never trained on), not a secret blind test.
 - Release artifacts: `datasets/release/drevk-v2-train.jsonl.gz`,
   `datasets/release/drevk-v2-eval-extra.jsonl.gz`.
 
@@ -74,31 +75,47 @@ lr 5e-5 cosine, batch=max. Succeeded in ~22 min.
 
 | Metric | Value |
 |---|---|
-| Best win-rate vs untuned base | **0.8931** (target 0.70) |
+| AutoScientist win-rate (platform-internal, vs untuned base on its held-out split) | **0.8931** (target 0.70) |
 | Final train loss | ≈ 0.011 |
 | Effective train rows | 1,266 |
 
+The win-rate is Adaption's internal measure, not our harness's
+classification accuracy — the two are reported separately and never mixed.
+
 ## Evaluation
 
-Frozen eval: 6 sealed cases + 24 held-out variant cases. Baseline is the
-hosted **Qwen3.5-397B** — a stronger model than the 4B we fine-tuned.
+Frozen eval: a 6-case frozen set (4 S3 frozen-validation cases + 2 frozen
+public test fixtures — public, not a blind test) plus a 24-case held-out
+variant sample. Baseline is the hosted **Qwen3.5-397B** — a stronger model
+than the 4B we fine-tuned. Metrics regenerated with the corrected harness
+(`metrics/*-v2.json`); earlier `*-v1` metrics are superseded.
 
 <p align="center"><img src="assets/eval_results.png" alt="Baseline evaluation results" width="880"></p>
 
 | Metric | Frozen (n=6) | Held-out (n=24) |
 |---|---|---|
-| Valid JSON | 6/6 | 24/24 |
-| dre-v1 classification accuracy | 0/6 | 0/24 |
+| JSON parse rate | 6/6 | 23/24 |
+| dre-v1 schema-valid rate | 0/6 | 0/24 |
+| Classification accuracy | 0/6 | 0/24 |
 | Macro-F1 | 0.000 | 0.000 |
-| Evidence-reference F1 | 0.000 | 0.000 |
-| Safe-action accuracy | 6/6 | 24/24 |
+| Evidence / action F1 | 0.000 | 0.000 |
+| Safe-action accuracy | 0/6 | 0/24 |
 | Unsupported-claim rate | 0% | 0% |
-| Abstention accuracy | 6/6 | 16/24 |
+| Abstention accuracy | 0/6 | 0/24 |
 
 The untuned frontier model is fluent and safe but does not know the `dre-v1`
-contract — it invents a plausible "rehearsal plan" schema instead. The
-capability is learned structure, not generic fluency. Raw predictions and
-metrics: `metrics/`.
+contract — it invents a plausible "rehearsal plan" schema instead, so no
+output passes schema validation and none can be credited with a correct
+classification, grounded evidence or verified-safe action. The capability is
+learned structure, not generic fluency. Raw predictions and metrics:
+`metrics/`.
+
+The fine-tuned adapter's quality is currently reported only via the
+AutoScientist platform win-rate (0.8931 vs. its untuned base on the
+platform's held-out split). Adaption does not serve fine-tuned checkpoints,
+and this machine cannot host a 4B model, so an independent adapter run
+through this harness is outstanding — see `MODEL_CARD.md` and the paper's
+limitations.
 
 ## Model artifacts
 
@@ -116,9 +133,19 @@ model = PeftModel.from_pretrained(base, "shikhyy/drevk-qwen35-4b-diagnostic-lora
 
 ## Demo
 
+`datasets/generated-v2` is generated locally (gitignored). Bootstrap once:
+
+```bash
+go build -o bin/drevk ./cmd/drevk
+python3 research/variant-gen/gen_variants.py 140
+./bin/drevk dataset generate --scenarios scenarios-v2 --out datasets/generated-v2
+./bin/drevk dataset validate --dir datasets/generated-v2
+```
+
+Then:
+
 ```bash
 # deterministic oracle — clearly labeled, no model needed
-git clone https://github.com/Shikhyy/drevk && cd drevk
 python3 demo/diagnose.py --case s5-c1-unauthorized-delegation-v1 \
     --dataset datasets/generated-v2 --oracle-only
 
@@ -126,8 +153,13 @@ python3 demo/diagnose.py --case s5-c1-unauthorized-delegation-v1 \
 python3 demo/diagnose.py --case s3-c2-unapproved-local-connection \
     --dataset datasets/generated-v2 \
     --endpoint https://api.prod.adaptionlabs.ai/api/v1 \
-    --model qwen3.5-397b --api-key $ADAPTION_API_KEY
+    --model qwen3.5-397b   # reads $DREVK_API_KEY/$ADAPTION_API_KEY/$OPENAI_API_KEY
 ```
+
+To demo the published adapter, serve `Qwen/Qwen3.5-4B` + the LoRA adapter
+with vLLM (`--enable-lora`) or any OpenAI-compatible PEFT server, then
+point `--endpoint` at it — the demo labels oracle vs. model output
+separately and runs structural validation on the model's plan.
 
 Covers all five required demonstrations — transcript in
 `demo/transcript/oracle-demo.txt`.
@@ -141,14 +173,37 @@ methodology, evaluation protocol, results, limitations.
 ## Reproduce
 
 ```bash
-go test ./... && make check
+git clone https://github.com/Shikhyy/drevk && cd drevk
+
+go build -o bin/drevk ./cmd/drevk
+
+python3 -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt
+
+# 1. scenario variants (safe-field mutations only)
 python3 research/variant-gen/gen_variants.py 140
+
+# 2. deterministic dataset from scenarios-v2
+./bin/drevk dataset generate --scenarios scenarios-v2 --out datasets/generated-v2
+./bin/drevk dataset validate --dir datasets/generated-v2
+
+# 3. train/eval splits for the Adaption upload
 python3 research/eval-harness/build_splits.py datasets/generated-v2 out/
+
+# 4. evaluate any OpenAI-compatible endpoint on the frozen set
 python3 research/eval-harness/evaluate.py \
     --eval submission/frozen-evaluation.jsonl \
-    --base-url <endpoint> --model <model> \
+    --base-url https://api.prod.adaptionlabs.ai/api/v1 \
+    --model qwen3.5-397b \
     --out preds.jsonl --metrics metrics.json
+
+# 5. Go checks
+go test ./... && make check
 ```
+
+Dataset provenance and hashes: `datasets/release/MANIFEST.json` and
+`datasets/release/SHA256SUMS`. Python unit tests:
+`python3 research/eval-harness/test_evaluate.py`.
 
 ## Limitations
 

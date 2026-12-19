@@ -31,13 +31,32 @@
 - Test split sealed (must not be uploaded to training/adaptation)
 - All `go test ./...` and `make check` pass
 
-## M4 — Adaption experiment 🔄
-- M4 dataset finalization complete locally; no new paid Adaption operations were launched
+## M4 — Adaption experiment ✅
 - Seed dataset (75 rows, instruction_dataset): Launched, status `succeeded`, 13 rows
 - Train adaptation (13 rows, prompt/completion): Launched, status `succeeded`, 13 rows
 - Total credits used: 9 / 70 (≈13%)
 - Remaining budget: 61 credits
-- Both existing runs completed successfully; no AutoScientist training run has completed yet
+- Both existing runs completed successfully
+
+## M5 — Variant corpus, AutoScientist training and evaluation ✅
+- `research/variant-gen/gen_variants.py` generates oracle-safe parameter
+  variants; `scenarios-v2` corpus regenerated deterministically.
+- Dataset v2: 1,692 accepted rows, 0 rejected; family-aware splits;
+  1,266-row training upload (`drevk-m4-train-v3`, Adaption dataset
+  `c7ffa339-f951-43c0-a6ca-8c94a70b8a65`). Adaptive Data augmentation was
+  audited and rejected (`research/adaption-audit/AUDIT.md`).
+- AutoScientist run `5d62000e-c907-460c-bb3a-df43d3e02385`
+  (Qwen/Qwen3.5-4B, LoRA r16/α32, 1 epoch, lr 5e-5 cosine): `succeeded`,
+  best win-rate 0.8931 (platform target 0.70), download available.
+- Adapter published: Hugging Face `shikhyy/drevk-qwen35-4b-diagnostic-lora`
+  and Kaggle `adaption_drev-29cfcf28-722e-4b1c-8c1f-dffc640ce615`.
+- Eval harness hardened (`research/eval-harness/evaluate.py` v2 + 19 unit
+  tests): strict dre-v1 schema validation, per-class P/R/F1, honest
+  safe-action/unsupported-claim accounting; baseline metrics rescored
+  (`metrics/*-v2.json`).
+- Outstanding: independent adapter evaluation through the harness
+  (Adaption serves no fine-tuned checkpoints); class-coverage gaps
+  (4 of 11 classes have zero training rows).
 
 ## S5 Scenario Family ✅ (integrated)
 - Family: `s5-tool-delegation`
@@ -50,14 +69,14 @@
 - Earlier notes that S5 was pending integration or had RECOVERY_PATH_FAILURE/ARTIFACT_SIGNATURE_FAILURE labels are superseded
 
 ## Next Milestone
-- Complete Adaption runbook stages 1-7 when Adaption runs succeed
-- Evaluate base-model performance on frozen validation set
-- Run AutoScientist training with Qwen 3.5 4B SFT/LoRA (only after explicit cost approval)
-- Integrate and benchmark adapted model
+- Independent adapter evaluation (requires a served Qwen3.5-4B + adapter
+  endpoint; see MODEL_CARD.md)
+- Class-coverage improvement for under-represented classifications
+- Release hardening: licensing, reproducibility manifests, CI security
 
 ## Recent Changes
 - `docs/08-dataset-specification.md`: versioned expected-outcome and diagnostic contracts, 24-row split/distribution report, S4 classification reconciliation, corrected S5 status
-- `docs/IMPLEMENTATION_STATUS.md`: milestone status, integrated S5 section
+- `docs/IMPLEMENTATION_STATUS.md`: milestone status, integrated S5 section, M5 training/eval status
 - `docs/EXPERIMENT_LOG.md`: M4 finalization evidence and corrected S5 results
 - `docs/17-roadmap.md`: updated status (M1–M4 local, S1–S5, 24 rows)
 - Dataset: 24 accepted rows (18 train / 4 validation / 2 test), 0 rejected, sealed test preserved byte-for-byte
