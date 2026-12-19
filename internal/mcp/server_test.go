@@ -17,7 +17,10 @@ func TestHTTPHandlerRoundTripWithHTTPGateway(t *testing.T) {
 	srv := httptest.NewServer(Handler(embedded))
 	defer srv.Close()
 
-	client := NewHTTPGateway(srv.URL, "")
+	client, err := NewHTTPGateway(srv.URL, "")
+	if err != nil {
+		t.Fatalf("gateway: %v", err)
+	}
 	if err := client.Health(context.Background()); err != nil {
 		t.Fatalf("health: %v", err)
 	}

@@ -104,7 +104,10 @@ func TestHTTPGatewayProtocol(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	g := NewHTTPGateway(srv.URL, "")
+	g, err := NewHTTPGateway(srv.URL, "")
+	if err != nil {
+		t.Fatalf("gateway: %v", err)
+	}
 	if err := g.Health(context.Background()); err != nil {
 		t.Fatalf("health: %v", err)
 	}

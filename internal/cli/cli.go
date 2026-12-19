@@ -168,7 +168,11 @@ func runRehearse(args []string, stdout, stderr io.Writer) int {
 			fmt.Fprintf(stderr, "error: %v\n", err)
 			return 2
 		}
-		gw := mcp.NewHTTPGateway(localURL, "")
+		gw, err := mcp.NewHTTPGateway(localURL, "")
+		if err != nil {
+			fmt.Fprintf(stderr, "error: %v\n", err)
+			return 2
+		}
 		dockerLab := simulator.NewDockerLab(gw)
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		err = dockerLab.Health(ctx)
