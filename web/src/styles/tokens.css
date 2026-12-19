@@ -1,0 +1,80 @@
+/* DREVK design tokens — derived from the kopetzki.law reference inspection.
+   See web/DESIGN.md for the captured specification. */
+
+:root {
+  /* surfaces */
+  --paper: #ffffff;
+  --paper-dim: #fafafa;
+  --field: #e4e9f1;
+  --field-deep: #d8dfe9;
+  --ink: #10151b;
+  --ink-soft: #232931;
+  --ink-muted: #5c6672;
+  --ink-faint: #8a94a1;
+
+  /* dark surfaces (hero, footer, app shell) */
+  --night: #0b0e12;
+  --night-2: #11151b;
+  --night-3: #171d25;
+  --night-line: #232b36;
+  --night-text: #eef1f5;
+  --night-muted: #9aa5b1;
+  --night-faint: #6b7684;
+
+  /* accent — interaction blue (reference #3094f8) */
+  --accent: #2f6df6;
+  --accent-bright: #4d84ff;
+  --accent-ink: #ffffff;
+
+  /* functional status vocabulary — never decorative */
+  --st-pass: #177a4c;
+  --st-pass-bg: #e3f2ea;
+  --st-review: #a05a00;
+  --st-review-bg: #fbeed3;
+  --st-fail: #b3261e;
+  --st-fail-bg: #fbe4e1;
+  --st-unknown: #5b6470;
+  --st-unknown-bg: #e8ebef;
+
+  /* type */
+  --font-display: "Inter Variable", "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace;
+
+  /* display scale — fluid, reference ratios preserved */
+  --fs-hero: clamp(4.375rem, 10.4vw, 9.375rem);   /* 70px @390 → 150px @1440 */
+  --fs-section: clamp(2.625rem, 7.64vw, 6.875rem); /* 42px → 110px */
+  --fs-h2: clamp(1.75rem, 2.92vw, 2.625rem);       /* 28px → 42px */
+  --fs-h3: 1.5rem;                                  /* 24px fixed */
+  --fs-lead: clamp(1.0625rem, 1.39vw, 1.25rem);
+  --fs-body: 1rem;
+  --fs-meta: 0.8125rem;
+
+  --lh-display: 0.92;
+  --lh-section: 0.94;
+  --lh-h2: 0.94;
+  --lh-h3: 1.05;
+  --lh-body: 1.2;
+
+  --ls-display: -0.03em;
+  --ls-h2: -0.01em;
+  --ls-body: 0;
+
+  /* spacing / rhythm */
+  --gutter: clamp(1.25rem, 4.2vw, 3.75rem);
+  --section-pad: clamp(5rem, 12vw, 11rem);
+  --radius-card: 10px;
+  --radius-btn: 8px;
+  --rule: 1px solid var(--night-line);
+
+  /* motion */
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);       /* power3/power4.out family */
+  --ease-io: cubic-bezier(0.65, 0, 0.35, 1);
+  --dur-reveal: 0.95s;
+  --dur-btn: 0.5s;
+
+  /* breakpoints (reference: 768 / 1024 / 1280 / 1366 / 1440) */
+  --bp-md: 768px;
+  --bp-lg: 1024px;
+  --bp-xl: 1280px;
+  --bp-2xl: 1440px;
+}
