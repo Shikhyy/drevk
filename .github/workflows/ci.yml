@@ -138,6 +138,9 @@ jobs:
           pwsh -NoProfile -File "$PWD/install.ps1"
           if ($LASTEXITCODE -eq 0) { Write-Error 'installer accepted an invalid version'; exit 1 }
           if (Test-Path "$env:RUNNER_TEMP\drevk-bad") { Write-Error 'installer created files on rejection'; exit 1 }
+          # pwsh -command inherits the child's nonzero LASTEXITCODE; assert
+          # explicitly so the step result reflects the checks, not the probe.
+          exit 0
 
   secrets:
     runs-on: ubuntu-latest
