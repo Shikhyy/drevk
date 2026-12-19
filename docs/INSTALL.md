@@ -78,6 +78,23 @@ All work from any directory. `drevk rehearse --lab=docker` is the only
 mode needing extra infrastructure (Docker + the mcp-gateway from
 `lab/compose.yaml`); everything else is self-contained.
 
+## Web app and local API
+
+`drevk serve` starts a loopback-only server (default `127.0.0.1:8642`)
+that exposes the versioned REST API under `/api/v1` and serves the web
+frontend when a build is present (`web/` → `npm run build`, output in
+`internal/server/dist`, or pass `--static <dir>`). Rehearsals created
+through the API always run in the deterministic embedded lab — the API
+does not expose docker labs, gateways or arbitrary parameters.
+
+```bash
+cd web && npm install && npm run build   # once
+cd .. && drevk serve                      # http://127.0.0.1:8642
+```
+
+For frontend development without Go, `cd web && npm run dev` proxies
+`/api` to `127.0.0.1:8642`.
+
 ## Verifying a release download
 
 Releases publish per-archive `checksums.txt` (SHA-256), SPDX SBOMs, a
