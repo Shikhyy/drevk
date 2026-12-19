@@ -33,8 +33,8 @@ type Options struct {
 	Version      string
 	Commit       string
 	Date         string
-	ScenariosDir string   // optional override; empty uses ./scenarios or embedded
-	StaticDir    string   // optional frontend bundle dir; auto-detected when empty
+	ScenariosDir string // optional override; empty uses ./scenarios or embedded
+	StaticDir    string // optional frontend bundle dir; auto-detected when empty
 }
 
 // Server is the drevk local HTTP runtime.
