@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dataset &amp; evaluation — DREVK</title>
+<meta name="description" content="DREVK research: oracle-labeled dataset provenance, evaluation harness, baseline results and honest limitations.">
+<link rel="icon" href="assets/img/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="assets/css/site.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-head">
+  <div class="wrap">
+    <a class="brand" href="index.html">
+      <svg width="26" height="26" viewBox="0 0 34 34" fill="none" aria-hidden="true">
+        <rect x="1" y="1" width="32" height="32" rx="2" stroke="#b9af9c" stroke-width="1.5"/>
+        <path d="M8 24V10l9 8 9-8v14" stroke="#7fae8b" stroke-width="2" fill="none" stroke-linecap="square"/>
+        <circle cx="25" cy="9" r="2.2" fill="#d98e4a"/>
+      </svg>
+      <span><span class="word">DREVK</span><br><span class="sub">deterministic rehearsal</span></span>
+    </a>
+    <nav class="primary" aria-label="Primary">
+      <a href="index.html">Overview</a>
+      <a href="quickstart.html">Quickstart</a>
+      <a href="architecture.html">Architecture</a>
+      <a href="cli.html">CLI</a>
+      <a href="security.html">Security</a>
+      <a href="research.html" aria-current="page">Research</a>
+      <a href="install.html">Install</a>
+    </nav>
+  </div>
+</header>
+
+<main class="doc-body" id="main">
+<div class="wrap">
+  <p class="crumb"><a href="index.html">DREVK</a> / Research</p>
+  <h1>Dataset &amp; evaluation</h1>
+  <p style="font-size:17px;color:var(--ink-2)">Every training label comes from a deterministic simulator oracle — never an LLM judge. This page states exactly what was measured, what was not, and why.</p>
+
+  <h2>The v2 corpus</h2>
+  <table>
+    <thead><tr><th>Artifact</th><th>Rows</th><th>SHA-256</th></tr></thead>
+    <tbody>
+      <tr><td class="mono">drevk-v2-train.jsonl.gz</td><td>1,266</td><td class="mono" style="font-size:11px">9a4005dc…</td></tr>
+      <tr><td class="mono">drevk-v2-eval-extra.jsonl.gz</td><td>420</td><td class="mono" style="font-size:11px">065e7107…</td></tr>
+      <tr><td><strong>Total released</strong></td><td><strong>1,692</strong></td><td>—</td></tr>
+    </tbody>
+  </table>
+  <p>Provenance, split policy, class coverage and known limitations are documented in <code>datasets/release/DATASET_CARD.md</code> and <code>MANIFEST.json</code>. Sealed test fixtures are hash-pinned and were never used for training or variant generation.</p>
+
+  <h2>Class coverage — disclosed, not hidden</h2>
+  <p>The v2 corpus covers six diagnostic classes but coverage is uneven. Four taxonomy classes currently have <strong>zero training rows</strong> (including NETWORK_POLICY_VIOLATION, DEPENDENCY_UNAVAILABLE and COMPOUND_INCIDENT). A v3 corpus with expanded S2 mutation exists and is oracle-validated, but <strong>it has not been trained</strong> — the released adapter was trained on v2.</p>
+
+  <h2>Baseline evaluation</h2>
+  <p>The untuned hosted <strong>Qwen3.5-397B</strong> baseline was evaluated through the corrected harness (<code>research/eval-harness/evaluate.py</code>) on a frozen 6-case set and a 24-case held-out variant sample:</p>
+  <table>
+    <thead><tr><th>Metric</th><th>Frozen (n=6)</th><th>Held-out (n=24)</th></tr></thead>
+    <tbody>
+      <tr><td>JSON parse rate</td><td>1.000</td><td>0.958</td></tr>
+      <tr><td>dre-v1 schema-valid rate</td><td>0.000</td><td>0.000</td></tr>
+      <tr><td>Schema-gated classification accuracy</td><td>0.000</td><td>0.000</td></tr>
+      <tr><td>Unsupported evidence-ref rate (parsed denom.)</td><td>0.000 (0/6)</td><td>0.000 (0/23)</td></tr>
+    </tbody>
+  </table>
+  <div class="disc">
+    <h3>Reading these zeros correctly</h3>
+    <p>The baseline produces parseable JSON on 29 of 30 outputs and cites only real evidence IDs — but it does not emit the <code>dre-v1</code> contract (it invents a plausible "rehearsal plan" schema instead). Every diagnostic metric is gated on schema validity, so the zeros measure <strong>contract non-compliance, not reasoning quality</strong>. This benchmark does not score the baseline's prose reasoning at all.</p>
+  </div>
+
+  <h2>The fine-tuned adapter</h2>
+  <p>The Qwen3.5-4B LoRA adapter was trained via Adaption AutoScientist (final loss ≈ 0.011). Its only measured quality signal is the platform's internal paired comparison: <strong>win-rate 0.8931</strong> against its own untuned 4B base on the platform's held-out split.</p>
+  <div class="disc">
+    <h3>What we do not claim</h3>
+    <p>Adaption does not serve fine-tuned checkpoints, and no hosted Qwen3.5-4B endpoint exists, so <strong>no controlled same-harness base-vs-adapter comparison has been run</strong>. We make no claim that the adapter outperforms any baseline on this benchmark. The 0.8931 is a platform-internal reward signal on the training distribution — not a measurement on the frozen/held-out harness, and the two numbers are not interchangeable.</p>
+  </div>
+
+  <h2>Evaluation harness</h2>
+  <p><code>research/eval-harness/evaluate.py</code> is strict by design: JSON-schema validation against <code>schemas/drevk-plan.schema.json</code>, recursive evidence-reference extraction (nested <code>steps</code>, <code>rehearsal_*</code>, <code>actions</code>), per-class precision/recall/F1, crash-proof scoring of malformed outputs, and explicit denominators for every rate. It ships with 35 unit tests. Metrics files embed a <code>scoring_note</code> explaining schema-gated zeros.</p>
+
+  <h2>Reproducibility</h2>
+  <ul>
+    <li>Dataset regeneration is byte-reproducible (pinned generator + oracle; proven by test).</li>
+    <li>Split routing and sealed-test protection are enforced by <code>build_splits.py</code> and validated by fixture tests.</li>
+    <li>Duplicate and family-level leakage audits run as part of <code>drevk dataset validate</code>.</li>
+    <li>Training provenance: AutoScientist run <code>5d62000e</code>, dataset <code>c7ffa339</code> — see <code>docs/EXPERIMENT_LOG.md</code> for the full dated record.</li>
+  </ul>
+</div>
+</main>
+
+<footer class="site-foot">
+  <div class="wrap">
+    <div>
+      <div class="brandline">DREVK</div>
+      <p style="font-size:13px;line-height:1.7;margin:0;max-width:34ch">Evidence-grounded diagnosis for agentic infrastructure. The model suggests; the oracle teaches; the validators dispose.</p>
+      <p class="fine">Apache-2.0 · github.com/Shikhyy/drevk · no telemetry</p>
+    </div>
+    <div class="cols">
+      <h4>Product</h4>
+      <a href="index.html">Overview</a>
+      <a href="quickstart.html">Quickstart</a>
+      <a href="install.html">Install</a>
+      <a href="cli.html">CLI reference</a>
+    </div>
+    <div class="cols">
+      <h4>Engineering</h4>
+      <a href="architecture.html">Architecture</a>
+      <a href="security.html">Security model</a>
+      <a href="research.html">Research</a>
+      <a href="troubleshooting.html">Troubleshooting</a>
+    </div>
+    <div class="cols">
+      <h4>Repository</h4>
+      <a href="https://github.com/Shikhyy/drevk">GitHub</a>
+      <a href="https://github.com/Shikhyy/drevk/blob/main/README.md">README</a>
+      <a href="https://github.com/Shikhyy/drevk/blob/main/docs/INSTALL.md">Install docs</a>
+      <a href="https://github.com/Shikhyy/drevk/blob/main/LICENSE">License</a>
+    </div>
+  </div>
+</footer>
+<script src="assets/js/site.js" defer></script>
+</body>
+</html>

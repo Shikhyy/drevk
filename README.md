@@ -1,38 +1,74 @@
 # DREVK
 
-**Evidence-Grounded AI for Cross-Plane Security Diagnosis**
+**Security failures cross boundaries. Evidence should cross them too.**
 
-DREVK diagnoses compound security failures that span agent identity, MCP tool
-authorization, software-supply-chain provenance, network policy, and
-backup/recovery — and grounds every conclusion in cited evidence. A
-specialized model proposes a constrained `dre-v1` diagnostic plan; a
-deterministic simulator, oracle and validator chain decides what is allowed.
-The model is never the enforcement point.
+DREVK is an evidence-grounded security rehearsal and diagnosis system for
+agentic infrastructure. It connects agent identity, MCP authorization,
+artifact provenance, network policy and recovery dependencies into one
+deterministic pipeline: scripted failures are rehearsed in a simulator,
+every observed decision lands in a hash-chained evidence journal, a fixed
+oracle grades the outcome, and a specialized model may propose a
+contract-bound diagnostic — always as an untrusted hypothesis that
+validators can reject.
 
-[![GitHub](https://img.shields.io/badge/code-GitHub-5eead4?style=flat-square&logo=github)](https://github.com/Shikhyy/drevk)
-[![HF model](https://img.shields.io/badge/model-HuggingFace-5eead4?style=flat-square&logo=huggingface)](https://huggingface.co/shikhyy/drevk-qwen35-4b-diagnostic-lora)
-[![Kaggle model](https://img.shields.io/badge/model-Kaggle-29b5f6?style=flat-square&logo=kaggle)](https://www.kaggle.com/models/shikhyyy/adaption_drev-29cfcf28-722e-4b1c-8c1f-dffc640ce615)
-[![Go](https://img.shields.io/badge/go-tested-00ADD8?style=flat-square&logo=go)](https://github.com/Shikhyy/drevk/actions)
+<p align="center">
+  <img src="assets/brand-hero.svg" alt="DREVK — deterministic cross-plane security rehearsal" width="880">
+</p>
+
+**[Website & docs](https://shikyy.github.io/drevk/)** ·
+[Quickstart](https://shikyy.github.io/drevk/quickstart.html) ·
+[Architecture](https://shikyy.github.io/drevk/architecture.html) ·
+[Install & verify](https://shikyy.github.io/drevk/install.html)
 
 ---
 
-## Why cross-plane diagnosis is hard
+## Install
 
-A compromised agent identity can produce a *valid-looking* artifact failure.
-A network-policy breach can masquerade as a dependency outage. A recovery
-path can look healthy while silently sharing the failure domain it was built
-to escape. Single-plane tools see only their own slice, and generic security
-LLMs hallucinate confident diagnoses from partial evidence.
+macOS and Linux:
 
-DREVK reasons jointly over heterogeneous evidence — and abstains when the
-evidence does not support a conclusion.
+```bash
+curl -fsSL https://raw.githubusercontent.com/Shikhyy/drevk/main/install.sh | sh
+```
+
+Windows (PowerShell):
+
+```powershell
+irm https://raw.githubusercontent.com/Shikhyy/drevk/main/install.ps1 | iex
+```
+
+The binary embeds the canonical scenario fixtures — `drevk list`,
+`drevk init`, `drevk rehearse` and `drevk verify` work from any directory,
+offline, with no Docker or API keys. Releases ship as checksummed,
+cosign-signed archives with SPDX SBOMs for macOS (arm64/amd64), Linux
+(amd64/arm64) and Windows (amd64/arm64). Prefer Go?
+`go install github.com/Shikhyy/drevk/cmd/drevk@latest` — see
+[`docs/INSTALL.md`](docs/INSTALL.md) for pinning and signature
+verification.
+
+## Quickstart
+
+```bash
+drevk init
+drevk list
+drevk rehearse --case s2-c4-missing-provenance --out run
+drevk verify --journal run/evidence.jsonl
+```
+
+That rehearses an artifact whose signature verifies but which carries no
+build provenance: the policy engine denies deployment, the oracle confirms
+every expected observation (9/9 assertions), and `run/report.html` renders
+a self-contained forensic report — no JavaScript, no external assets,
+prints cleanly.
+
+<p align="center"><img src="assets/report-preview.png" alt="DREVK forensic HTML report generated from a real fixture run" width="720"></p>
 
 ## Architecture
 
 <p align="center"><img src="assets/architecture.png" alt="DREVK architecture" width="880"></p>
 
-Model output is untrusted: deterministic validators decide whether a plan is
-schema-conformant, evidence-grounded and action-safe — or it is rejected.
+Model output is untrusted: deterministic validators decide whether a plan
+is schema-conformant, evidence-grounded and action-safe — or it is
+rejected.
 
 | Layer | Component | Role |
 |---|---|---|
@@ -80,7 +116,8 @@ lr 5e-5 cosine, batch=max. Succeeded in ~22 min.
 | Effective train rows | 1,266 |
 
 The win-rate is Adaption's internal measure, not our harness's
-schema-gated classification accuracy — the two are reported separately and never mixed.
+schema-gated classification accuracy — the two are reported separately
+and never mixed.
 
 ## Evaluation
 
@@ -120,10 +157,10 @@ carries a `scoring_note` explaining the gating).
 
 The fine-tuned adapter's quality is currently reported only via the
 AutoScientist platform win-rate (0.8931 vs. its untuned base on the
-platform's held-out split). Adaption does not serve fine-tuned checkpoints,
-and this machine cannot host a 4B model, so an independent adapter run
-through this harness is outstanding — see `MODEL_CARD.md` and the paper's
-limitations.
+platform's held-out split). Adaption does not serve fine-tuned
+checkpoints, and no controlled same-harness base-vs-adapter comparison
+has been run — we make no improvement claim. See `MODEL_CARD.md` and the
+paper's limitations.
 
 ## Model artifacts
 
@@ -138,6 +175,9 @@ from transformers import AutoModelForCausalLM
 base = AutoModelForCausalLM.from_pretrained("Qwen/Qwen3.5-4B")
 model = PeftModel.from_pretrained(base, "shikhyy/drevk-qwen35-4b-diagnostic-lora")
 ```
+
+Installing the CLI does **not** install or require the model — the
+deterministic rehearsal experience is fully self-contained.
 
 ## Demo
 
@@ -206,7 +246,7 @@ python3 research/eval-harness/evaluate.py \
     --out preds.jsonl --metrics metrics.json
 
 # 5. Go checks
-go test ./... && make check
+make check
 ```
 
 Dataset provenance and hashes: `datasets/release/MANIFEST.json` and
@@ -220,6 +260,8 @@ Dataset provenance and hashes: `datasets/release/MANIFEST.json` and
 - Adaption can't serve fine-tuned checkpoints; adapter frozen-set accuracy
   is reported via the platform win-rate, not re-run through our harness.
 - Model output is always untrusted — deterministic validators decide.
+- First tagged release pending — install commands become live once `v*`
+  tags ship through the release pipeline.
 
 ---
 

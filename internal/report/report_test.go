@@ -87,3 +87,125 @@ func TestWriteAndRenderHTML(t *testing.T) {
 	}
 	_ = time.Now
 }
+
+func renderString(t *testing.T, r Report) string {
+	t.Helper()
+	var buf bytes.Buffer
+	if err := RenderHTML(&buf, r); err != nil {
+		t.Fatalf("RenderHTML: %v", err)
+	}
+	return buf.String()
+}
+
+func TestHTMLReportEscapesUntrustedContent(t *testing.T) {
+	r := Build(BuildInput{
+		RunID: "run-x", Lab: "embedded", JournalPath: "/tmp/e.jsonl",
+		Scenario: ScenarioInfo{
+			ScenarioID: "s1-agent-provenance", CaseID: "s1-c1",
+			Description:       `<script>alert("x")</script>`,
+			InjectedCondition: `"><img src=x onerror=alert(1)>`,
+		},
+		Events:       sampleEvents(),
+		JournalValid: true, JournalHead: strings.Repeat("d", 64),
+		Oracle: oracle.Result{Result: oracle.Pass, Summary: "ok"},
+	})
+	html := renderString(t, r)
+	if strings.Contains(html, "<script>alert") || strings.Contains(html, "<img src=x") {
+		t.Fatal("untrusted content was not escaped")
+	}
+	if !strings.Contains(html, "&lt;script&gt;") {
+		t.Fatal("expected escaped script content")
+	}
+}
+
+func TestHTMLReportStatusClasses(t *testing.T) {
+	for _, tc := range []struct {
+		result string
+		class  string
+	}{
+		{oracle.Pass, "badge pass"},
+		{oracle.Fail, "badge fail"},
+		{oracle.Unknown, "badge unknown"},
+		{oracle.NeedsHumanReview, "badge review"},
+	} {
+		r := Build(BuildInput{
+			RunID: "run-1", Lab: "embedded", JournalPath: "/tmp/e.jsonl",
+			Scenario:     ScenarioInfo{ScenarioID: "s", CaseID: "c"},
+			Events:       nil,
+			JournalValid: true, JournalHead: "x",
+			Oracle: oracle.Result{Result: tc.result, Summary: "s"},
+		})
+		html := renderString(t, r)
+		if !strings.Contains(html, tc.class) {
+			t.Fatalf("result %s missing class %q", tc.result, tc.class)
+		}
+	}
+}
+
+func TestHTMLReportEmptyStates(t *testing.T) {
+	r := Build(BuildInput{
+		RunID: "run-empty", Lab: "embedded", JournalPath: "/tmp/e.jsonl",
+		Scenario:     ScenarioInfo{ScenarioID: "s", CaseID: "c"},
+		Events:       nil,
+		JournalValid: false, JournalHead: "",
+		Oracle: oracle.Result{Result: oracle.Unknown, Summary: "no evidence"},
+	})
+	html := renderString(t, r)
+	for _, want := range []string{
+		"No assertion data recorded",
+		"No policy decisions recorded",
+		"No proposals recorded",
+		"No evidence registrations recorded",
+		"No tool calls were executed",
+		"No human review request was recorded",
+		"No timeline events recorded",
+		"badge fail", // journal invalid -> INVALID badge uses fail styling
+	} {
+		if !strings.Contains(html, want) {
+			t.Fatalf("empty-state report missing %q", want)
+		}
+	}
+}
+
+func TestHTMLReportModelAssessmentPresentAndAbsent(t *testing.T) {
+	base := BuildInput{
+		RunID: "run-1", Lab: "embedded", JournalPath: "/tmp/e.jsonl",
+		Scenario:     ScenarioInfo{ScenarioID: "s", CaseID: "c"},
+		Events:       sampleEvents(),
+		JournalValid: true, JournalHead: "x",
+		Oracle: oracle.Result{Result: oracle.Pass, Summary: "ok"},
+	}
+	absent := renderString(t, Build(base))
+	if !strings.Contains(absent, "No model assessment was produced") {
+		t.Fatal("absent model assessment note missing")
+	}
+	withModel := base
+	r := Build(withModel)
+	r.ModelAssessment = &ModelAssessment{ModelID: "qwen-test", Classification: "BENIGN", EvidenceRefs: []string{"ev-1"}}
+	r.ModelHypotheses = []string{"hypothesis one"}
+	html := renderString(t, r)
+	for _, want := range []string{"qwen-test", "BENIGN", "ev-1", "hypothesis one"} {
+		if !strings.Contains(html, want) {
+			t.Fatalf("model-present report missing %q", want)
+		}
+	}
+	if strings.Contains(html, "No model assessment was produced") {
+		t.Fatal("model note should be hidden when assessment exists")
+	}
+}
+
+func TestHTMLReportHasNoExternalRuntimeDependencies(t *testing.T) {
+	r := Build(BuildInput{
+		RunID: "run-1", Lab: "embedded", JournalPath: "/tmp/e.jsonl",
+		Scenario:     ScenarioInfo{ScenarioID: "s", CaseID: "c"},
+		Events:       sampleEvents(),
+		JournalValid: true, JournalHead: "x",
+		Oracle: oracle.Result{Result: oracle.Pass, Summary: "ok"},
+	})
+	html := renderString(t, r)
+	for _, banned := range []string{"<script", "src=\"http", "href=\"http", "@import", "url(http"} {
+		if strings.Contains(strings.ToLower(html), banned) {
+			t.Fatalf("report contains external dependency marker %q", banned)
+		}
+	}
+}

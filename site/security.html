@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Security model — DREVK</title>
+<meta name="description" content="DREVK security model: threat scope, default-deny policy, evidence trust levels, untrusted model output and honest limitations.">
+<link rel="icon" href="assets/img/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="assets/css/site.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-head">
+  <div class="wrap">
+    <a class="brand" href="index.html">
+      <svg width="26" height="26" viewBox="0 0 34 34" fill="none" aria-hidden="true">
+        <rect x="1" y="1" width="32" height="32" rx="2" stroke="#b9af9c" stroke-width="1.5"/>
+        <path d="M8 24V10l9 8 9-8v14" stroke="#7fae8b" stroke-width="2" fill="none" stroke-linecap="square"/>
+        <circle cx="25" cy="9" r="2.2" fill="#d98e4a"/>
+      </svg>
+      <span><span class="word">DREVK</span><br><span class="sub">deterministic rehearsal</span></span>
+    </a>
+    <nav class="primary" aria-label="Primary">
+      <a href="index.html">Overview</a>
+      <a href="quickstart.html">Quickstart</a>
+      <a href="architecture.html">Architecture</a>
+      <a href="cli.html">CLI</a>
+      <a href="security.html" aria-current="page">Security</a>
+      <a href="research.html">Research</a>
+      <a href="install.html">Install</a>
+    </nav>
+  </div>
+</header>
+
+<main class="doc-body" id="main">
+<div class="wrap">
+  <p class="crumb"><a href="index.html">DREVK</a> / Security model</p>
+  <h1>Security model</h1>
+  <p style="font-size:17px;color:var(--ink-2)">DREVK is a defensive verification system. It rehearses failures against synthetic fixtures and hardened local infrastructure — it does not scan, attack or mutate external systems, and it does not authorize testing third-party infrastructure.</p>
+
+  <h2>Scope and assets</h2>
+  <p>The threat model covers DREVK's own components and the isolated infrastructure it evaluates: agent/task identity, MCP tool schemas and argument traces, artifact digests/signatures/provenance, network topology, the evidence ledger, the sandbox boundary, and the model/dataset supply chain.</p>
+
+  <h2>Adversaries considered</h2>
+  <ul>
+    <li>Malicious or compromised agent/tool.</li>
+    <li>Untrusted external content attempting prompt or tool-argument manipulation.</li>
+    <li>Compromised dependency or build artifact (wrong signer, missing provenance, digest drift).</li>
+    <li>Misconfigured or compromised service identity.</li>
+    <li>Network attacker within the explicitly simulated threat model.</li>
+    <li>Malicious or corrupted dataset contributor.</li>
+    <li>Insider or process attempting to tamper with evidence.</li>
+  </ul>
+
+  <h2>Principal controls</h2>
+  <table>
+    <thead><tr><th>Threat</th><th>Control</th></tr></thead>
+    <tbody>
+      <tr><td>Prompt/tool manipulation (T1)</td><td>Argument provenance, task-scoped capability, deterministic authorization, untrusted-content labels</td></tr>
+      <tr><td>Tool schema drift (T2)</td><td>Versioned/fingerprinted schemas; material changes require re-review</td></tr>
+      <tr><td>Delegation abuse (T3)</td><td>Delegation chain, audience, scope, expiry, resource budgets, parent identity</td></tr>
+      <tr><td>Artifact signer/provenance mismatch (T4)</td><td>DSSE/in-toto verification, expected-identity constraints, SLSA checks, digest binding</td></tr>
+      <tr><td>Network boundary violation (T5)</td><td>Declared-vs-observed-vs-permitted graph comparison, allowlist tests</td></tr>
+      <tr><td>Recovery sharing failed dependency (T6)</td><td>Dependency graph analysis, isolated recovery rehearsal, oracle postconditions</td></tr>
+      <tr><td>Evidence tampering</td><td>SHA-256 hash-chained journal; independent <code>drevk verify</code></td></tr>
+      <tr><td>Untrusted model output</td><td>Schema + evidence-reference + policy validation; fixed action enums; no unrestricted execution</td></tr>
+    </tbody>
+  </table>
+
+  <h2>Fail-closed rules</h2>
+  <ul>
+    <li>Missing evidence or oracle → <code>UNKNOWN</code> or <code>NEEDS_HUMAN_REVIEW</code>, never <code>PASS</code>.</li>
+    <li>Inferred relationships are labelled inferred; observed facts are labelled observed. The two are never conflated.</li>
+    <li>Default-deny network and tool policy; allowlists are explicit per scenario.</li>
+    <li>The Docker lab path accepts gateway URLs only on loopback (localhost, 127.0.0.1, ::1).</li>
+    <li>Reports preserve escaping; model assessments are visually and structurally separate from deterministic results.</li>
+  </ul>
+
+  <h2>Honest limitations</h2>
+  <ul>
+    <li>Hash-chained journals prove internal consistency, not external anchoring.</li>
+    <li>The embedded lab is a simulator — it rehearses, it does not observe production.</li>
+    <li>Scenario coverage is bounded by the generator; four taxonomy classes have zero training rows in v2.</li>
+    <li>DREVK is not a replacement for a SIEM, EDR or incident-response program; it is a deterministic rehearsal and evidence layer for agentic infrastructure.</li>
+  </ul>
+  <p>Full detail: <code>docs/05-threat-model.md</code> and <code>docs/06-trust-graph-and-evidence.md</code> in the repository.</p>
+</div>
+</main>
+
+<footer class="site-foot">
+  <div class="wrap">
+    <div>
+      <div class="brandline">DREVK</div>
+      <p style="font-size:13px;line-height:1.7;margin:0;max-width:34ch">Evidence-grounded diagnosis for agentic infrastructure. The model suggests; the oracle teaches; the validators dispose.</p>
+      <p class="fine">Apache-2.0 · github.com/Shikhyy/drevk · no telemetry</p>
+    </div>
+    <div class="cols">
+      <h4>Product</h4>
+      <a href="index.html">Overview</a>
+      <a href="quickstart.html">Quickstart</a>
+      <a href="install.html">Install</a>
+      <a href="cli.html">CLI reference</a>
+    </div>
+    <div class="cols">
+      <h4>Engineering</h4>
+      <a href="architecture.html">Architecture</a>
+      <a href="security.html">Security model</a>
+      <a href="research.html">Research</a>
+      <a href="troubleshooting.html">Troubleshooting</a>
+    </div>
+    <div class="cols">
+      <h4>Repository</h4>
+      <a href="https://github.com/Shikhyy/drevk">GitHub</a>
+      <a href="https://github.com/Shikhyy/drevk/blob/main/README.md">README</a>
+      <a href="https://github.com/Shikhyy/drevk/blob/main/docs/INSTALL.md">Install docs</a>
+      <a href="https://github.com/Shikhyy/drevk/blob/main/LICENSE">License</a>
+    </div>
+  </div>
+</footer>
+<script src="assets/js/site.js" defer></script>
+</body>
+</html>

@@ -58,6 +58,12 @@ compound incidents, benign operations and insufficient-evidence abstention.
 
 ## Usage
 
+This card describes the **model artifact only**. Installing the `drevk`
+CLI (`install.sh`, `install.ps1`, or `go install`) does not download or
+require this adapter or its base model — the deterministic rehearsal
+experience is fully self-contained. Running the adapter requires
+separately obtaining `Qwen/Qwen3.5-4B` plus this LoRA adapter.
+
 Requires the base model `Qwen/Qwen3.5-4B`. Load as a PEFT adapter:
 
 ```python

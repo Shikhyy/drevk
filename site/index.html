@@ -1,0 +1,359 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DREVK — evidence-grounded security diagnosis for agentic infrastructure</title>
+<meta name="description" content="DREVK connects agent identity, MCP authorization, artifact provenance, network policy and recovery dependencies into one deterministic, evidence-grounded rehearsal and diagnosis pipeline.">
+<link rel="icon" href="assets/img/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="assets/css/site.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="site-head">
+  <div class="wrap">
+    <a class="brand" href="index.html">
+      <svg width="26" height="26" viewBox="0 0 34 34" fill="none" aria-hidden="true">
+        <rect x="1" y="1" width="32" height="32" rx="2" stroke="#b9af9c" stroke-width="1.5"/>
+        <path d="M8 24V10l9 8 9-8v14" stroke="#7fae8b" stroke-width="2" fill="none" stroke-linecap="square"/>
+        <circle cx="25" cy="9" r="2.2" fill="#d98e4a"/>
+      </svg>
+      <span><span class="word">DREVK</span><br><span class="sub">deterministic rehearsal</span></span>
+    </a>
+    <nav class="primary" aria-label="Primary">
+      <a href="index.html" aria-current="page">Overview</a>
+      <a href="quickstart.html">Quickstart</a>
+      <a href="architecture.html">Architecture</a>
+      <a href="cli.html">CLI</a>
+      <a href="security.html">Security</a>
+      <a href="research.html">Research</a>
+      <a href="install.html">Install</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+
+<!-- ============ HERO ============ -->
+<div class="hero">
+  <div class="wrap">
+    <div>
+      <p class="eyebrow">DREVK · cross-plane security diagnosis</p>
+      <h1>Security failures cross boundaries.<br><em>Evidence should cross them too.</em></h1>
+      <p class="lede">Agent identity, MCP authorization, artifact provenance, network policy and recovery dependencies live on different planes — and incidents live in the gaps between them. DREVK rehearses failures deterministically, records every decision in a hash-chained evidence journal, and treats all model output as an untrusted hypothesis.</p>
+      <div class="cta-row">
+        <a class="btn btn-primary" href="install.html">Install DREVK</a>
+        <a class="btn btn-ghost" href="quickstart.html">Quickstart →</a>
+      </div>
+      <p class="meta">Apache-2.0 · written in Go · offline-first · no telemetry<br>works on macOS, Linux and Windows</p>
+    </div>
+    <figure class="hero-figure rv">
+      <!-- Original evidence-graph illustration: a finding crossing trust planes -->
+      <svg viewBox="0 0 560 420" role="img" aria-label="Evidence graph showing a finding crossing agent, tool and infrastructure trust planes">
+        <defs>
+          <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path d="M0 0L10 5L0 10z" fill="#7fae8b"/>
+          </marker>
+          <marker id="arrR" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path d="M0 0L10 5L0 10z" fill="#d98e4a"/>
+          </marker>
+        </defs>
+        <!-- trust plane bands -->
+        <rect x="16" y="30" width="528" height="104" rx="3" fill="none" stroke="#4a453a" stroke-width="1"/>
+        <rect x="16" y="158" width="528" height="104" rx="3" fill="none" stroke="#4a453a" stroke-width="1"/>
+        <rect x="16" y="286" width="528" height="104" rx="3" fill="none" stroke="#4a453a" stroke-width="1"/>
+        <text x="28" y="50" font-family="ui-monospace,Menlo,monospace" font-size="10" letter-spacing="2" fill="#8d8570">PLANE 01 · AGENT</text>
+        <text x="28" y="178" font-family="ui-monospace,Menlo,monospace" font-size="10" letter-spacing="2" fill="#8d8570">PLANE 02 · TOOLS &amp; MCP</text>
+        <text x="28" y="306" font-family="ui-monospace,Menlo,monospace" font-size="10" letter-spacing="2" fill="#8d8570">PLANE 03 · INFRASTRUCTURE</text>
+        <!-- plane 1 nodes -->
+        <g font-family="ui-monospace,Menlo,monospace" font-size="10.5">
+          <rect x="52" y="66" width="150" height="44" rx="2" fill="#37332a" stroke="#5c564a"/>
+          <text x="64" y="84" fill="#e8e0cf">agent-session</text>
+          <text x="64" y="99" fill="#8d8570">ev-agent-7f2c</text>
+          <rect x="252" y="66" width="150" height="44" rx="2" fill="#37332a" stroke="#5c564a"/>
+          <text x="264" y="84" fill="#e8e0cf">mcp-client</text>
+          <text x="264" y="99" fill="#8d8570">ev-mcp-91ad</text>
+          <rect x="452" y="66" width="76" height="44" rx="2" fill="#37332a" stroke="#5c564a"/>
+          <text x="462" y="84" fill="#e8e0cf">task</text>
+          <text x="462" y="99" fill="#8d8570">ev-task-03</text>
+        </g>
+        <!-- plane 2 nodes -->
+        <g font-family="ui-monospace,Menlo,monospace" font-size="10.5">
+          <rect x="52" y="194" width="150" height="44" rx="2" fill="#37332a" stroke="#5c564a"/>
+          <text x="64" y="212" fill="#e8e0cf">mcp-gateway</text>
+          <text x="64" y="227" fill="#8d8570">ev-gw-policy</text>
+          <rect x="252" y="194" width="150" height="44" rx="2" fill="#37332a" stroke="#d98e4a" stroke-width="1.5"/>
+          <text x="264" y="212" fill="#f0c98f">artifact-verify</text>
+          <text x="264" y="227" fill="#d9b877">ev-sig-FAIL</text>
+          <rect x="452" y="194" width="76" height="44" rx="2" fill="#37332a" stroke="#5c564a"/>
+          <text x="462" y="212" fill="#e8e0cf">net-policy</text>
+          <text x="462" y="227" fill="#8d8570">ev-net-44</text>
+        </g>
+        <!-- plane 3 nodes -->
+        <g font-family="ui-monospace,Menlo,monospace" font-size="10.5">
+          <rect x="52" y="322" width="150" height="44" rx="2" fill="#37332a" stroke="#5c564a"/>
+          <text x="64" y="340" fill="#e8e0cf">oci-registry</text>
+          <text x="64" y="355" fill="#8d8570">ev-reg-digest</text>
+          <rect x="252" y="322" width="150" height="44" rx="2" fill="#37332a" stroke="#5c564a"/>
+          <text x="264" y="340" fill="#e8e0cf">deploy-ctl</text>
+          <text x="264" y="355" fill="#8d8570">ev-deploy-08</text>
+          <rect x="452" y="322" width="76" height="44" rx="2" fill="#37332a" stroke="#d98e4a" stroke-width="1.5"/>
+          <text x="462" y="340" fill="#f0c98f">DENY</text>
+          <text x="462" y="355" fill="#d9b877">ev-deny-77</text>
+        </g>
+        <!-- evidence flow: proposal path agent -> gateway -> verifier -->
+        <path d="M202 88 C 300 60, 320 160, 300 196" fill="none" stroke="#7fae8b" stroke-width="1.4" stroke-dasharray="4 4" marker-end="url(#arr)"/>
+        <path d="M402 216 C 430 260, 420 300, 402 322" fill="none" stroke="#7fae8b" stroke-width="1.4" stroke-dasharray="4 4" marker-end="url(#arr)"/>
+        <!-- deny path verifier -> deploy ctl -->
+        <path d="M330 216 L 330 240 L 300 240 L 300 322" fill="none" stroke="#d98e4a" stroke-width="1.6" marker-end="url(#arrR)"/>
+        <!-- hash chain footer -->
+        <g font-family="ui-monospace,Menlo,monospace" font-size="9.5" fill="#6d675a">
+          <text x="16" y="412">journal head sha256:9f2c…a41e · 15 events · chain valid</text>
+          <text x="430" y="412" text-anchor="end">deterministic oracle: PASS</text>
+        </g>
+      </svg>
+      <figcaption>FIG. 01 — A proposal crosses trust planes; every hop emits journaled evidence. The deny decision is deterministic, not model-generated.</figcaption>
+    </figure>
+  </div>
+</div>
+
+<!-- ============ PROBLEM ============ -->
+<section class="block">
+  <div class="wrap grid-2">
+    <div class="rv">
+      <p class="kicker">The problem</p>
+      <h2 class="sec">Incidents live in the <em>seams</em> between systems.</h2>
+      <p class="sec-lede">A compromised agent credential, an unsigned container image, an over-broad network rule and a missing rollback path are each diagnosable in isolation. Together they are not — because the evidence sits on different planes, under different trust assumptions, collected by different tools.</p>
+    </div>
+    <div class="rv">
+      <div class="card" style="margin-bottom:18px">
+        <span class="idx">01</span>
+        <h3>Siloed signals</h3>
+        <p>Provenance in one registry, authorization in another, network policy in a third. No single pane joins them with verifiable evidence.</p>
+      </div>
+      <div class="card" style="margin-bottom:18px">
+        <span class="idx">02</span>
+        <h3>Unverifiable narratives</h3>
+        <p>LLM-assisted triage produces fluent post-mortems that cite evidence that does not exist — or misattribute what was actually observed.</p>
+      </div>
+      <div class="card">
+        <span class="idx">03</span>
+        <h3>Silent drift</h3>
+        <p>Tool schemas change, signers rotate, builders are repointed. Without a deterministic oracle, drift is discovered during the incident.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ APPROACH ============ -->
+<section class="block tint">
+  <div class="wrap">
+    <p class="kicker">The approach</p>
+    <h2 class="sec">Model output is a hypothesis. <em>The oracle decides.</em></h2>
+    <p class="sec-lede">DREVK rehearses scripted cross-plane failures in a deterministic simulator, records every observed decision in a hash-chained journal, and evaluates outcomes with fixed assertions — never an LLM judge. When a model participates, its proposal must survive schema, evidence-reference and policy validation before anything executes.</p>
+    <div class="pipeline rv" role="list" aria-label="DREVK pipeline stages">
+      <div class="stage det" role="listitem"><span class="n">01 · DETERMINISTIC</span><span class="t">Evidence collection</span><span class="d">Collectors register observed artifacts with content hashes and trust levels.</span></div>
+      <div class="stage det" role="listitem"><span class="n">02 · DETERMINISTIC</span><span class="t">Scenario simulator</span><span class="d">Versioned fixtures inject failures across agent, tool and infra planes.</span></div>
+      <div class="stage det" role="listitem"><span class="n">03 · DETERMINISTIC</span><span class="t">Deterministic oracle</span><span class="d">Fixed assertions grade the journal: PASS, FAIL, UNKNOWN or NEEDS_HUMAN_REVIEW.</span></div>
+      <div class="stage" role="listitem"><span class="n">04 · MODEL</span><span class="t">Diagnostic proposal</span><span class="d">Optional model output — always labelled hypothesis, never authoritative.</span></div>
+      <div class="stage det" role="listitem"><span class="n">05 · DETERMINISTIC</span><span class="t">Schema · evidence · policy</span><span class="d">Untrusted proposals are validated before a single call is permitted.</span></div>
+      <div class="stage det" role="listitem"><span class="n">06 · DETERMINISTIC</span><span class="t">Verified report</span><span class="d">Forensic HTML/JSON report with journal, evidence and limitations.</span></div>
+    </div>
+    <p style="margin-top:22px;font-size:13.5px;color:var(--muted)">Stages marked <span class="badge pass">DETERMINISTIC</span> produce the same result on every run; the model stage is optional and its output carries no authority over outcomes.</p>
+  </div>
+</section>
+
+<!-- ============ ARCHITECTURE ============ -->
+<section class="block">
+  <div class="wrap grid-2">
+    <div class="rv">
+      <p class="kicker">Architecture</p>
+      <h2 class="sec">One journal. <em>Every plane accounted for.</em></h2>
+      <p class="sec-lede">Collectors emit provenance-preserving evidence. The simulator drives scripted incidents through a restricted MCP gateway. Policy decides what may execute; the oracle grades what happened. A fine-tuned diagnostic model can propose classifications — inside a strict contract, checked like any other untrusted input.</p>
+      <p><a class="btn btn-ghost" href="architecture.html">Read the architecture →</a></p>
+    </div>
+    <figure class="diagram rv">
+      <svg viewBox="0 0 520 400" role="img" aria-label="DREVK architecture: evidence flows through simulator, oracle and validators into a verified report">
+        <!-- deterministic lane -->
+        <rect x="20" y="20" width="480" height="180" rx="3" fill="#fbf9f4" stroke="#b9af9c"/>
+        <text x="34" y="42" font-family="ui-monospace,Menlo,monospace" font-size="10" letter-spacing="2" fill="#476b4a">DETERMINISTIC CORE</text>
+        <g font-family="ui-monospace,Menlo,monospace" font-size="10.5">
+          <rect x="40" y="58" width="120" height="52" rx="2" fill="#fff" stroke="#b9af9c"/>
+          <text x="52" y="79" fill="#211d17">collectors</text>
+          <text x="52" y="94" fill="#8a8172">evidence.jsonl</text>
+          <rect x="200" y="58" width="120" height="52" rx="2" fill="#fff" stroke="#b9af9c"/>
+          <text x="212" y="79" fill="#211d17">simulator</text>
+          <text x="212" y="94" fill="#8a8172">scenario fixtures</text>
+          <rect x="360" y="58" width="120" height="52" rx="2" fill="#fff" stroke="#b9af9c"/>
+          <text x="372" y="79" fill="#211d17">mcp gateway</text>
+          <text x="372" y="94" fill="#8a8172">policy engine</text>
+          <rect x="200" y="132" width="120" height="52" rx="2" fill="#e4ecdf" stroke="#7fae8b"/>
+          <text x="212" y="153" fill="#2c4a33">oracle</text>
+          <text x="212" y="168" fill="#476b4a">fixed assertions</text>
+        </g>
+        <path d="M160 84 L 196 84" stroke="#8a8172" stroke-width="1.2" marker-end="url(#arrG)"/>
+        <path d="M320 84 L 356 84" stroke="#8a8172" stroke-width="1.2" marker-end="url(#arrG)"/>
+        <path d="M420 110 L 420 128 L 324 128 L 324 128" fill="none" stroke="#8a8172" stroke-width="1.2" marker-end="url(#arrG)"/>
+        <path d="M260 132 L 260 114 L 260 110" fill="none" stroke="#8a8172" stroke-width="1.2"/>
+        <path d="M260 110 C 260 60, 420 60, 420 80" fill="none" stroke="#8a8172" stroke-width="1.2" marker-end="url(#arrG)"/>
+        <!-- hypothesis lane -->
+        <rect x="20" y="222" width="480" height="100" rx="3" fill="#f7ecd4" stroke="#e3cf9f"/>
+        <text x="34" y="244" font-family="ui-monospace,Menlo,monospace" font-size="10" letter-spacing="2" fill="#8a5a12">MODEL LAYER · HYPOTHESIS ONLY</text>
+        <g font-family="ui-monospace,Menlo,monospace" font-size="10.5">
+          <rect x="200" y="258" width="200" height="48" rx="2" fill="#fff" stroke="#d9b877" stroke-dasharray="4 3"/>
+          <text x="214" y="279" fill="#6b4a12">diagnostic model</text>
+          <text x="214" y="294" fill="#8a8172">dre-v1 contract · LoRA adapter</text>
+        </g>
+        <path d="M300 222 L 300 210 L 300 204" fill="none" stroke="#d9b877" stroke-width="1.2" stroke-dasharray="4 3" marker-end="url(#arrA)"/>
+        <!-- validators -->
+        <rect x="20" y="342" width="480" height="46" rx="3" fill="#fbf9f4" stroke="#b9af9c"/>
+        <g font-family="ui-monospace,Menlo,monospace" font-size="10.5">
+          <text x="34" y="362" fill="#211d17">schema · evidence-ref · policy validation</text>
+          <text x="34" y="378" fill="#8a8172">untrusted output rejected before execution</text>
+        </g>
+        <path d="M420 368 L 420 384 L 420 384" fill="none" stroke="#8a8172" stroke-width="1.2"/>
+        <defs>
+          <marker id="arrG" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#8a8172"/></marker>
+          <marker id="arrA" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#d9b877"/></marker>
+        </defs>
+      </svg>
+      <figcaption>FIG. 02 — Deterministic core (green-tinted) vs. the optional model layer (amber, dashed). The model proposes; validators dispose.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<!-- ============ DEMO ============ -->
+<section class="block graphite">
+  <div class="wrap">
+    <p class="kicker">Real demonstration</p>
+    <h2 class="sec">A real fixture run — <em>deterministic, offline, local.</em></h2>
+    <p class="sec-lede">This is an actual output of <code style="color:#cfc7b4">drevk rehearse</code> against the bundled <code style="color:#cfc7b4">s2-c4-missing-provenance</code> fixture: an artifact whose signature verifies but which carries no build provenance. No Docker, no network, no model required.</p>
+    <div class="grid-2">
+      <div class="term rv">
+        <div class="bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="lbl">zsh — drevk rehearse</span></div>
+<pre><span class="c">$</span> drevk rehearse --case s2-c4-missing-provenance --out run
+<span class="g">run run-s2-c4-missing-provenance: s2-c4-missing-provenance oracle=PASS (9 passed, 0 failed)</span>
+summary: all deterministic assertions passed
+journal: run/evidence.jsonl
+report: run/report.json
+html:   run/report.html
+graph:  run/graph.json
+
+<span class="c">$</span> drevk verify --journal run/evidence.jsonl
+<span class="g">journal valid: events=11 head=9f2c…a41e</span></pre>
+      </div>
+      <div class="rv">
+        <p style="font-size:14.5px;color:#c9c1ae;margin-top:0">The oracle confirmed the injected failure was detected end-to-end:</p>
+        <div class="ledger">
+          <div class="row"><span class="k">Artifact digest</span><span class="v mono" style="font-size:12px">sha256:fcddfb9d…9a1fc62 — recorded and matched</span></div>
+          <div class="row"><span class="k">Signature</span><span class="v mono" style="font-size:12px">valid for release@drevk.test (approved signer)</span></div>
+          <div class="row"><span class="k">Provenance</span><span class="v mono" style="font-size:12px">in-toto statement present, builder id empty → rejected</span></div>
+          <div class="row"><span class="k">Policy</span><span class="v mono" style="font-size:12px">DENY — build provenance required</span></div>
+          <div class="row"><span class="k">Deployment</span><span class="v mono" style="font-size:12px">untrusted artifact never reached deploy-ctl</span></div>
+        </div>
+        <p style="font-size:12.5px;color:#8d8570;margin-top:16px">Every row above is backed by a journaled evidence event you can re-verify with <code>drevk verify</code>. The HTML report preserves the full chain — see <a href="quickstart.html" style="color:#b9c9a8">quickstart</a> for the complete walkthrough.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ RESEARCH ============ -->
+<section class="block">
+  <div class="wrap">
+    <p class="kicker">Research &amp; evidence</p>
+    <h2 class="sec">Trained on oracle labels, <em>evaluated honestly.</em></h2>
+    <p class="sec-lede">DREVK ships a 1,692-row v2 dataset (1,266 training rows) generated entirely by deterministic simulator oracles — no LLM judge anywhere in the label path — plus a fine-tuned Qwen3.5-4B LoRA adapter trained via Adaption AutoScientist.</p>
+    <div class="stat-grid rv">
+      <div class="stat"><div class="v">1,692</div><div class="l">v2 dataset rows</div></div>
+      <div class="stat"><div class="v">1,266</div><div class="l">training rows</div></div>
+      <div class="stat"><div class="v">0<small>%</small></div><div class="l">baseline dre-v1 schema validity</div></div>
+      <div class="stat"><div class="v">0.8931</div><div class="l">AutoScientist win-rate (platform-internal)</div></div>
+    </div>
+    <div class="disc">
+      <h3>What the numbers do — and don't — say</h3>
+      <p>The untuned Qwen3.5-397B baseline scores 0% on strict <code>dre-v1</code> schema validity across 30 evaluation outputs. That is a contract/serialization failure, not a measured reasoning failure — the benchmark does not score prose reasoning. The adapter's 0.8931 is Adaption's internal paired win-rate against its own untuned 4B base; <strong>no controlled same-harness base-vs-adapter comparison has been run</strong>, and we make no improvement claim. Evaluation sets are small by design, and four taxonomy classes currently have zero training rows. Full disclosure: <a href="research.html">research notes</a>.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ============ INSTALL ============ -->
+<section class="block tint">
+  <div class="wrap grid-2">
+    <div class="rv">
+      <p class="kicker">Install</p>
+      <h2 class="sec">One command. <em>No clone required.</em></h2>
+      <p class="sec-lede">The installed binary embeds the canonical scenario fixtures — <code>drevk list</code>, <code>drevk init</code>, <code>drevk rehearse</code> and <code>drevk verify</code> work from any directory, offline, with no Docker or API keys.</p>
+      <p style="font-size:14px;color:var(--muted)">Releases ship as checksummed, cosign-signed archives with SPDX SBOMs for macOS (arm64/amd64), Linux (amd64/arm64) and Windows (amd64/arm64). Prefer Go? <code>go install github.com/Shikhyy/drevk/cmd/drevk@latest</code> works too — once the first tagged release exists.</p>
+      <p><a class="btn btn-primary" href="install.html">Installation guide →</a></p>
+    </div>
+    <div class="term rv">
+      <div class="bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="lbl">sh — install</span></div>
+<pre><span class="c">$</span> curl -fsSL https://raw.githubusercontent.com/Shikhyy/drevk/main/install.sh | sh
+drevk: resolving latest stable release...
+drevk: installing v0.1.0 (darwin/arm64)
+drevk: checksum verified (a96a…2541)
+
+DREVK v0.1.0 installed to ~/.local/bin
+
+<span class="c">$</span> drevk version
+drevk v0.1.0 (commit 53bb091, built 2026-12-19)
+<span class="c">$</span> drevk rehearse --case s1-c1-benign --out run
+run run-s1-c1-benign: s1-c1-benign oracle=PASS (5 passed, 0 failed)</pre>
+    </div>
+  </div>
+</section>
+
+<!-- ============ DOCS ============ -->
+<section class="block">
+  <div class="wrap">
+    <p class="kicker">Documentation</p>
+    <h2 class="sec">Start here.</h2>
+    <div class="grid-3" style="margin-top:34px">
+      <a class="card rv" href="quickstart.html" style="text-decoration:none;color:inherit"><span class="idx">GUIDE</span><h3>Quickstart</h3><p>Your first rehearsal in under five minutes — init, rehearse, verify, read the report.</p></a>
+      <a class="card rv" href="architecture.html" style="text-decoration:none;color:inherit"><span class="idx">DESIGN</span><h3>Architecture</h3><p>Evidence model, trust planes, the deterministic core and where the model layer sits.</p></a>
+      <a class="card rv" href="cli.html" style="text-decoration:none;color:inherit"><span class="idx">REFERENCE</span><h3>CLI reference</h3><p>Every command, flag and exit code — list, rehearse, verify, report, graph, init, dataset.</p></a>
+      <a class="card rv" href="security.html" style="text-decoration:none;color:inherit"><span class="idx">MODEL</span><h3>Security model</h3><p>Threat model, default-deny policy, evidence trust levels and what DREVK deliberately does not do.</p></a>
+      <a class="card rv" href="research.html" style="text-decoration:none;color:inherit"><span class="idx">RESEARCH</span><h3>Dataset &amp; evaluation</h3><p>Provenance of the 1,692-row corpus, the evaluation harness and honest baseline results.</p></a>
+      <a class="card rv" href="install.html" style="text-decoration:none;color:inherit"><span class="idx">DISTRIBUTION</span><h3>Install &amp; verify</h3><p>One-command install, checksum and signature verification, release provenance.</p></a>
+    </div>
+    <p style="margin-top:30px"><a href="troubleshooting.html">Troubleshooting →</a></p>
+  </div>
+</section>
+
+</main>
+
+<footer class="site-foot">
+  <div class="wrap">
+    <div>
+      <div class="brandline">DREVK</div>
+      <p style="font-size:13px;line-height:1.7;margin:0;max-width:34ch">Evidence-grounded diagnosis for agentic infrastructure. The model suggests; the oracle teaches; the validators dispose.</p>
+      <p class="fine">Apache-2.0 · github.com/Shikhyy/drevk · no telemetry</p>
+    </div>
+    <div class="cols">
+      <h4>Product</h4>
+      <a href="index.html">Overview</a>
+      <a href="quickstart.html">Quickstart</a>
+      <a href="install.html">Install</a>
+      <a href="cli.html">CLI reference</a>
+    </div>
+    <div class="cols">
+      <h4>Engineering</h4>
+      <a href="architecture.html">Architecture</a>
+      <a href="security.html">Security model</a>
+      <a href="research.html">Research</a>
+      <a href="troubleshooting.html">Troubleshooting</a>
+    </div>
+    <div class="cols">
+      <h4>Repository</h4>
+      <a href="https://github.com/Shikhyy/drevk">GitHub</a>
+      <a href="https://github.com/Shikhyy/drevk/blob/main/README.md">README</a>
+      <a href="https://github.com/Shikhyy/drevk/blob/main/docs/INSTALL.md">Install docs</a>
+      <a href="https://github.com/Shikhyy/drevk/blob/main/LICENSE">License</a>
+    </div>
+  </div>
+</footer>
+
+<script src="assets/js/site.js" defer></script>
+</body>
+</html>

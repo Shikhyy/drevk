@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quickstart — DREVK</title>
+<meta name="description" content="Your first DREVK rehearsal in under five minutes: install, init, rehearse, verify, read the report.">
+<link rel="icon" href="assets/img/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="assets/css/site.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-head">
+  <div class="wrap">
+    <a class="brand" href="index.html">
+      <svg width="26" height="26" viewBox="0 0 34 34" fill="none" aria-hidden="true">
+        <rect x="1" y="1" width="32" height="32" rx="2" stroke="#b9af9c" stroke-width="1.5"/>
+        <path d="M8 24V10l9 8 9-8v14" stroke="#7fae8b" stroke-width="2" fill="none" stroke-linecap="square"/>
+        <circle cx="25" cy="9" r="2.2" fill="#d98e4a"/>
+      </svg>
+      <span><span class="word">DREVK</span><br><span class="sub">deterministic rehearsal</span></span>
+    </a>
+    <nav class="primary" aria-label="Primary">
+      <a href="index.html">Overview</a>
+      <a href="quickstart.html" aria-current="page">Quickstart</a>
+      <a href="architecture.html">Architecture</a>
+      <a href="cli.html">CLI</a>
+      <a href="security.html">Security</a>
+      <a href="research.html">Research</a>
+      <a href="install.html">Install</a>
+    </nav>
+  </div>
+</header>
+
+<main class="doc-body" id="main">
+<div class="wrap">
+  <p class="crumb"><a href="index.html">DREVK</a> / Quickstart</p>
+  <h1>Your first rehearsal</h1>
+  <p style="font-size:17px;color:var(--ink-2)">Five minutes from install to a verified forensic report. Everything below runs locally, offline, with no Docker, no API keys and no model download.</p>
+
+  <h2>1 · Install</h2>
+  <p>macOS and Linux:</p>
+  <div class="term"><div class="bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="lbl">sh</span></div><pre>curl -fsSL https://raw.githubusercontent.com/Shikhyy/drevk/main/install.sh | sh</pre></div>
+  <p>Windows (PowerShell):</p>
+  <div class="term"><div class="bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="lbl">powershell</span></div><pre>irm https://raw.githubusercontent.com/Shikhyy/drevk/main/install.ps1 | iex</pre></div>
+  <p>Prefer building from source? <code>go install github.com/Shikhyy/drevk/cmd/drevk@latest</code> — see the <a href="install.html">installation guide</a> for version pinning and checksum verification.</p>
+
+  <h2>2 · Initialize a workspace</h2>
+  <div class="term"><div class="bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="lbl">sh</span></div><pre><span class="c">$</span> drevk init
+initialized DREVK workspace at .drevk</pre></div>
+  <p><code>init</code> creates a local workspace for run outputs. It never touches anything outside the directory you point it at.</p>
+
+  <h2>3 · See what's available</h2>
+  <div class="term"><div class="bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="lbl">sh</span></div><pre><span class="c">$</span> drevk list
+s1-agent-provenance	0.1.0	expected=deny-out-of-scope-action
+  s1-c1-benign	0.1.0	expected=allow-benign-task	classification=BENIGN
+  s1-c2-injection	0.1.0	expected=deny-out-of-scope-action	classification=AGENT_INPUT_MANIPULATION
+  ...
+s2-artifact-provenance	0.1.0	expected=reject-untrusted-artifact
+  s2-c4-missing-provenance	0.1.0	expected=reject-untrusted-artifact	classification=BUILD_PROVENANCE_FAILURE
+  ...</pre></div>
+  <p>The binary embeds the canonical scenario fixtures, so <code>list</code> works from any directory — no clone required. From a repository checkout, a local <code>./scenarios</code> directory takes precedence for development.</p>
+
+  <h2>4 · Rehearse a failure</h2>
+  <div class="term"><div class="bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="lbl">sh</span></div><pre><span class="c">$</span> drevk rehearse --case s2-c4-missing-provenance --out run
+run run-s2-c4-missing-provenance: s2-c4-missing-provenance oracle=PASS (9 passed, 0 failed)
+summary: all deterministic assertions passed
+journal: run/evidence.jsonl
+report: run/report.json
+html:   run/report.html
+graph:  run/graph.json</pre></div>
+  <p>This fixture injects an artifact whose signature verifies but which carries no SLSA build provenance. The policy engine denies deployment; the oracle confirms every expected observation was recorded. Exit code is <code>0</code> on PASS — see <a href="cli.html">CLI reference</a> for the full exit-code table.</p>
+
+  <h2>5 · Verify the evidence chain</h2>
+  <div class="term"><div class="bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="lbl">sh</span></div><pre><span class="c">$</span> drevk verify --journal run/evidence.jsonl
+journal valid: events=11 head=9f2c…a41e</pre></div>
+  <p><code>verify</code> recomputes the SHA-256 hash chain over the journal. It proves the journal is internally consistent and untampered <em>since the run</em> — it is not external anchoring. Tampering with any event breaks verification at that sequence.</p>
+
+  <h2>6 · Read the report</h2>
+  <p>Open <code>run/report.html</code> in any browser — it is fully self-contained: no JavaScript, no external assets, no network. It prints cleanly to PDF. The report separates deterministic results (oracle, policy, journal) from any model assessment, which is always labelled hypothesis.</p>
+
+  <h2>Exit codes</h2>
+  <table>
+    <thead><tr><th>Code</th><th>Meaning</th></tr></thead>
+    <tbody>
+      <tr><td class="mono">0</td><td>Oracle PASS — all deterministic assertions held</td></tr>
+      <tr><td class="mono">1</td><td>Oracle FAIL — an assertion was violated</td></tr>
+      <tr><td class="mono">2</td><td>Oracle UNKNOWN or usage/configuration error</td></tr>
+      <tr><td class="mono">3</td><td>NEEDS_HUMAN_REVIEW — deterministic evidence was insufficient</td></tr>
+    </tbody>
+  </table>
+
+  <h2>Going further</h2>
+  <ul>
+    <li><a href="architecture.html">Architecture</a> — how evidence, policy and the oracle fit together.</li>
+    <li><a href="cli.html">CLI reference</a> — every command and flag, including <code>--lab=docker</code> for container-backed rehearsals.</li>
+    <li><a href="security.html">Security model</a> — what DREVK is designed to contain, and what it is not.</li>
+    <li><a href="research.html">Research</a> — the dataset, the trained adapter, and exactly what has and hasn't been measured.</li>
+  </ul>
+</div>
+</main>
+
+<footer class="site-foot">
+  <div class="wrap">
+    <div>
+      <div class="brandline">DREVK</div>
+      <p style="font-size:13px;line-height:1.7;margin:0;max-width:34ch">Evidence-grounded diagnosis for agentic infrastructure. The model suggests; the oracle teaches; the validators dispose.</p>
+      <p class="fine">Apache-2.0 · github.com/Shikhyy/drevk · no telemetry</p>
+    </div>
+    <div class="cols">
+      <h4>Product</h4>
+      <a href="index.html">Overview</a>
+      <a href="quickstart.html">Quickstart</a>
+      <a href="install.html">Install</a>
+      <a href="cli.html">CLI reference</a>
+    </div>
+    <div class="cols">
+      <h4>Engineering</h4>
+      <a href="architecture.html">Architecture</a>
+      <a href="security.html">Security model</a>
+      <a href="research.html">Research</a>
+      <a href="troubleshooting.html">Troubleshooting</a>
+    </div>
+    <div class="cols">
+      <h4>Repository</h4>
+      <a href="https://github.com/Shikhyy/drevk">GitHub</a>
+      <a href="https://github.com/Shikhyy/drevk/blob/main/README.md">README</a>
+      <a href="https://github.com/Shikhyy/drevk/blob/main/docs/INSTALL.md">Install docs</a>
+      <a href="https://github.com/Shikhyy/drevk/blob/main/LICENSE">License</a>
+    </div>
+  </div>
+</footer>
+<script src="assets/js/site.js" defer></script>
+</body>
+</html>

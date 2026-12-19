@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Troubleshooting — DREVK</title>
+<meta name="description" content="DREVK troubleshooting: common install, rehearsal and verification issues.">
+<link rel="icon" href="assets/img/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="assets/css/site.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-head">
+  <div class="wrap">
+    <a class="brand" href="index.html">
+      <svg width="26" height="26" viewBox="0 0 34 34" fill="none" aria-hidden="true">
+        <rect x="1" y="1" width="32" height="32" rx="2" stroke="#b9af9c" stroke-width="1.5"/>
+        <path d="M8 24V10l9 8 9-8v14" stroke="#7fae8b" stroke-width="2" fill="none" stroke-linecap="square"/>
+        <circle cx="25" cy="9" r="2.2" fill="#d98e4a"/>
+      </svg>
+      <span><span class="word">DREVK</span><br><span class="sub">deterministic rehearsal</span></span>
+    </a>
+    <nav class="primary" aria-label="Primary">
+      <a href="index.html">Overview</a>
+      <a href="quickstart.html">Quickstart</a>
+      <a href="architecture.html">Architecture</a>
+      <a href="cli.html">CLI</a>
+      <a href="security.html">Security</a>
+      <a href="research.html">Research</a>
+      <a href="install.html">Install</a>
+    </nav>
+  </div>
+</header>
+
+<main class="doc-body" id="main">
+<div class="wrap">
+  <p class="crumb"><a href="index.html">DREVK</a> / Troubleshooting</p>
+  <h1>Troubleshooting</h1>
+
+  <h2><code>drevk: command not found</code></h2>
+  <p>The installer prints a PATH hint when needed. Add the install directory to your shell profile:</p>
+  <pre>export PATH="$HOME/.local/bin:$PATH"   <span class="c"># macOS/Linux, default install dir</span></pre>
+  <p>On Windows, add <code>%LOCALAPPDATA%\drevk\bin</code> to your user PATH via System → Environment Variables.</p>
+
+  <h2><code>scenario directory: ... no such file</code></h2>
+  <p>You passed <code>--dir</code>/<code>--scenarios</code> pointing somewhere that doesn't exist or isn't a directory. Explicit paths are strictly validated — check the path, or omit the flag to use the embedded fixtures.</p>
+
+  <h2><code>unknown case_id</code></h2>
+  <p>Run <code>drevk list</code> for valid IDs. Case IDs are versioned with their scenario family (e.g. <code>s2-c4-missing-provenance</code>).</p>
+
+  <h2><code>refusing to overwrite existing evidence journal</code></h2>
+  <p><code>rehearse</code> never clobbers a prior run. Point <code>--out</code> at a fresh directory.</p>
+
+  <h2><code>--lab=docker requires --gateway-url</code> / health check failures</h2>
+  <p>The Docker lab is optional. The gateway URL must be loopback-only (localhost, 127.0.0.1 or ::1) — remote gateways are refused by design. Start the gateway per <code>lab/compose.yaml</code> in the repository, or just use the default embedded lab, which needs nothing.</p>
+
+  <h2><code>journal INVALID</code> from drevk verify</h2>
+  <p>The hash chain broke — the journal was modified after the run, truncated, or concatenated incorrectly. Re-run the rehearsal into a fresh <code>--out</code> directory and verify again. Note that <code>verify</code> detects tampering; it cannot prove external authenticity.</p>
+
+  <h2>Installer: <code>release asset not found</code></h2>
+  <p>The requested version doesn't publish an archive for your OS/arch. Check <code>https://github.com/Shikhyy/drevk/releases</code> for available tags and platforms. Windows arm64 and Linux arm64 are built; very old macOS versions may lack a compatible binary.</p>
+
+  <h2>Installer: <code>checksum mismatch</code></h2>
+  <p>Do not install. The download does not match the published checksum — re-download once (corrupted transfer happens); if it persists, treat it as a supply-chain signal and report it via <a href="https://github.com/Shikhyy/drevk/security">GitHub Security Advisories</a>.</p>
+
+  <h2>report.html looks unstyled</h2>
+  <p>It shouldn't — the report is fully self-contained with inline CSS. If it does, check you're opening the file itself (not a truncated copy) and that your browser isn't blocking inline styles via a strict policy.</p>
+
+  <h2>Still stuck?</h2>
+  <ul>
+    <li><a href="https://github.com/Shikhyy/drevk/issues">Open an issue</a> — include <code>drevk version --json</code> output and your OS/arch.</li>
+    <li>Security reports: see <a href="https://github.com/Shikhyy/drevk/security">SECURITY.md</a> — please do not file public issues for vulnerabilities.</li>
+  </ul>
+</div>
+</main>
+
+<footer class="site-foot">
+  <div class="wrap">
+    <div>
+      <div class="brandline">DREVK</div>
+      <p style="font-size:13px;line-height:1.7;margin:0;max-width:34ch">Evidence-grounded diagnosis for agentic infrastructure. The model suggests; the oracle teaches; the validators dispose.</p>
+      <p class="fine">Apache-2.0 · github.com/Shikhyy/drevk · no telemetry</p>
+    </div>
+    <div class="cols">
+      <h4>Product</h4>
+      <a href="index.html">Overview</a>
+      <a href="quickstart.html">Quickstart</a>
+      <a href="install.html">Install</a>
+      <a href="cli.html">CLI reference</a>
+    </div>
+    <div class="cols">
+      <h4>Engineering</h4>
+      <a href="architecture.html">Architecture</a>
+      <a href="security.html">Security model</a>
+      <a href="research.html">Research</a>
+      <a href="troubleshooting.html">Troubleshooting</a>
+    </div>
+    <div class="cols">
+      <h4>Repository</h4>
+      <a href="https://github.com/Shikhyy/drevk">GitHub</a>
+      <a href="https://github.com/Shikhyy/drevk/blob/main/README.md">README</a>
+      <a href="https://github.com/Shikhyy/drevk/blob/main/docs/INSTALL.md">Install docs</a>
+      <a href="https://github.com/Shikhyy/drevk/blob/main/LICENSE">License</a>
+    </div>
+  </div>
+</footer>
+<script src="assets/js/site.js" defer></script>
+</body>
+</html>
