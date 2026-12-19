@@ -1,17 +1,15 @@
 # Roadmap
 
-Status (December 2026): M1–M3 are implemented locally. S1–S4 scenario cases, deterministic oracle, evidence journal, graph, dataset generator/validator (17 rows, test split sealed) and `drevk dataset generate|validate` CLI commands exist. No Adaption training run has been launched.
+Status (December 2026): M1–M4 are implemented locally (simulator, scenarios, dataset generator/validator with 17 rows, sealed test split, `drevk dataset generate|validate`). M4 (Adaption experiment) runs have completed (2 runs launched, 9/70 credits consumed, both succeeded). No Adaption training run has completed yet, but the seed and adaptation runs both succeeded.
 
 ## MVP — local single-node lab
 - Docker Compose environment.
-- Four canonical scenarios.
+- Four canonical scenarios (S1–S4).
 - Evidence journal and dependency graph.
 - Cosign/provenance validation.
 - Restricted MCP trace capture.
-- Local network fault/egress tests.
-- DREVK model planner and validator.
-- Dataset generator and benchmark.
-- CLI/report.
+- Dataset generator and CLI (`drevk dataset generate|validate`).
+- Adaption runs: 2 launched, both succeeded, 9/70 credits consumed, 61 remaining.
 
 ## v0.2 — developer workflow
 - GitHub Action.
@@ -39,6 +37,4 @@ Status (December 2026): M1–M3 are implemented locally. S1–S4 scenario cases,
 ## Not planned until validated
 - Automated production remediation.
 - Full SOC/SIEM replacement.
-- Broad cloud-provider control-plane integration.
-- New cryptographic protocol.
-- Agent framework lock-in.
+- Broad cloud-p

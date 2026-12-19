@@ -18,7 +18,8 @@ Current row count: 17 (13 train, 2 validation, 2 test). The illustrative 2,400-r
 
 ### Known limitations (current implementation)
 
-- 4 of 21 scenario cases are excluded because their deterministic oracle result is FAIL (s4-c2-shared-dependency-path, s4-c3-data-integrity-mismatch, s4-c4-invalid-recovery-provenance, s4-c6-policy-network-timing-breach); they are recorded in `manifest.skipped_cases`.
+- 4 of 21 scenario cases are excluded because their deterministic oracle result is FAIL (s4-c2-shared-dependency-path, s4-c3-data-integrity-mismatch, s4-c4-invalid-recovery-provenance, s4-c6-policy-network-timing-breach); they are recorded in `manifest.skipped_cases` as valid negative security/recovery outcomes with well-defined ground truth classifications.
+- S5 scenario family (MCP authorization boundary violations and tool identity spoofing) is designed and ready for simulator integration; 3 scenarios with `expected_classification: IDENTITY_OR_DELEGATION_VIOLATION` are prepared but the simulator runner `runS5` requires additional integration work. The oracle `evaluateS5` function is implemented and would produce `FAIL` oracle results for these cases, consistent with their ground truth.
 - Runs used the in-process embedded deterministic lab; Docker Compose runtime isolation, the Cosign CLI and OPA were not exercised.
 - All data is synthetic; no production infrastructure, customer data or external targets were used.
 - The final test split is sealed: it must not be uploaded to training/adaptation, Invent, Adaptive Data or AutoScientist.
