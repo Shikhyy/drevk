@@ -29,25 +29,10 @@ evidence does not support a conclusion.
 
 ## Architecture
 
-```mermaid
-flowchart LR
-    subgraph Lab["Deterministic lab (Go)"]
-        SC["Scenario YAML<br/>S1–S5 cases"] --> SIM["Simulator<br/>observed outcomes"] --> ORC["Oracle<br/>ground-truth dre-v1"]
-    end
+<p align="center"><img src="assets/architecture.png" alt="DREVK architecture" width="880"></p>
 
-    SIM --> PKG["Prompt package<br/>dre-v1 evidence JSON"]
-
-    subgraph Model["Diagnostic model"]
-        LLM["Qwen3.5-4B + LoRA<br/>Adaption AutoScientist"]
-    end
-
-    PKG --> LLM --> PLAN["dre-v1 plan<br/>classification · severity<br/>evidence_refs · test_plan"]
-    ORC -.->|training target| LLM
-
-    PLAN --> VAL{"Deterministic validators<br/>schema · evidence IDs<br/>action enum · policy"}
-    VAL -->|pass| OUT["Diagnosis + safe actions"]
-    VAL -->|fail| REJ["reject / abstain"]
-```
+Model output is untrusted: deterministic validators decide whether a plan is
+schema-conformant, evidence-grounded and action-safe — or it is rejected.
 
 | Layer | Component | Role |
 |---|---|---|
@@ -69,6 +54,8 @@ flowchart LR
 
 ## Dataset
 
+<p align="center"><img src="assets/dataset_stats.png" alt="Dataset statistics" width="880"></p>
+
 - **1,692 rows, 0 rejected** — deterministic generation plus oracle-safe
   parameter variants (`research/variant-gen/gen_variants.py`).
 - **1,266 train rows** on Adaption (`c7ffa339`), raw import — Adaptive Data
@@ -83,6 +70,8 @@ flowchart LR
 One AutoScientist run — `5d62000e` — Qwen3.5-4B, LoRA r16/α32, 1 epoch,
 lr 5e-5 cosine, batch=max. Succeeded in ~22 min.
 
+<p align="center"><img src="assets/training.png" alt="Training curve and win rate" width="820"></p>
+
 | Metric | Value |
 |---|---|
 | Best win-rate vs untuned base | **0.8931** (target 0.70) |
@@ -93,6 +82,8 @@ lr 5e-5 cosine, batch=max. Succeeded in ~22 min.
 
 Frozen eval: 6 sealed cases + 24 held-out variant cases. Baseline is the
 hosted **Qwen3.5-397B** — a stronger model than the 4B we fine-tuned.
+
+<p align="center"><img src="assets/eval_results.png" alt="Baseline evaluation results" width="880"></p>
 
 | Metric | Frozen (n=6) | Held-out (n=24) |
 |---|---|---|
