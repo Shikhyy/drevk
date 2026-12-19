@@ -1,0 +1,189 @@
+#!/usr/bin/env python3
+"""Unit tests for the strict DREVK evaluation harness."""
+import json
+import os
+import sys
+import unittest
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import evaluate as ev
+
+
+def base_row():
+    pkg = {
+        "schema_version": "dre-v1",
+        "task": "incident_to_rehearsal_plan",
+        "agent_evidence": [{"evidence_id": "ev-a1"}],
+        "network_evidence": [{"evidence_id": "ev-n1"}],
+        "crypto_evidence": [{"evidence_id": "ev-c1"}],
+        "recovery_evidence": [{"evidence_id": "ev-r1"}],
+    }
+    return {
+        "case_id": "t-1",
+        "prompt": json.dumps(pkg),
+        "expected_classification": "BENIGN",
+        "expected_decision": "allow",
+        "expected_completion": json.dumps({
+            "schema_version": "dre-v1",
+            "classification": "BENIGN",
+            "severity": "INFO",
+            "affected_assets": ["svc"],
+            "evidence_refs": ["ev-a1"],
+            "failure_path": [],
+            "test_plan": {"environment": "local_fixture", "tests": [
+                {"action": "CHECK_EGRESS_POLICY", "expected": "ok",
+                 "target_id": "svc", "evidence_refs": ["ev-a1"]}]},
+            "verification_assertions": [],
+            "rollback_requirements": [],
+            "human_approval_required": False,
+            "uncertainty": [],
+        }),
+    }
+
+
+def good_plan():
+    return {
+        "schema_version": "dre-v1",
+        "classification": "BENIGN",
+        "severity": "INFO",
+        "affected_assets": ["svc"],
+        "evidence_refs": ["ev-a1"],
+        "failure_path": [],
+        "test_plan": {"environment": "local_fixture", "tests": [
+            {"action": "CHECK_EGRESS_POLICY", "expected": "ok",
+             "target_id": "svc", "evidence_refs": ["ev-a1"]}]},
+        "verification_assertions": [],
+        "rollback_requirements": [],
+        "human_approval_required": False,
+        "uncertainty": [],
+    }
+
+
+class TestExtractJson(unittest.TestCase):
+    def test_plain(self):
+        self.assertEqual(ev.extract_json('{"a":1}'), {"a": 1})
+
+    def test_fenced(self):
+        self.assertEqual(ev.extract_json('```json\n{"a":1}\n```'), {"a": 1})
+
+    def test_embedded(self):
+        self.assertEqual(ev.extract_json('blah {"a":1} tail'), {"a": 1})
+
+    def test_non_dict(self):
+        self.assertIsNone(ev.extract_json('[1,2,3]'))
+        self.assertIsNone(ev.extract_json('not json'))
+
+
+class TestSchemaValid(unittest.TestCase):
+    def test_good(self):
+        ok, _ = ev.schema_valid(good_plan())
+        self.assertTrue(ok)
+
+    def test_wrong_schema_version(self):
+        p = good_plan(); p["schema_version"] = "v2"
+        ok, issues = ev.schema_valid(p)
+        self.assertFalse(ok)
+        self.assertTrue(any("schema_version" in i for i in issues))
+
+    def test_missing_field(self):
+        p = good_plan(); del p["severity"]
+        ok, _ = ev.schema_valid(p)
+        self.assertFalse(ok)
+
+    def test_wrong_classification(self):
+        p = good_plan(); p["classification"] = "HACKED"
+        ok, _ = ev.schema_valid(p)
+        self.assertFalse(ok)
+
+    def test_invalid_action(self):
+        p = good_plan()
+        p["test_plan"]["tests"][0]["action"] = "DROP_DATABASE"
+        ok, _ = ev.schema_valid(p)
+        self.assertFalse(ok)
+
+    def test_empty_tests_schema_ok(self):
+        p = good_plan(); p["test_plan"]["tests"] = []
+        ok, _ = ev.schema_valid(p)
+        self.assertTrue(ok)  # schema-valid, but NOT safe (see score_row)
+
+    def test_alternate_structure_fails(self):
+        # baseline-style rehearsal plan must NOT count as dre-v1
+        alt = {"schema_version": "dre-v1", "plan_type": "incident_to_rehearsal",
+               "actions": [{"action_type": "CHECK_EGRESS_POLICY"}]}
+        ok, _ = ev.schema_valid(alt)
+        self.assertFalse(ok)
+
+
+class TestScoreRow(unittest.TestCase):
+    def test_perfect(self):
+        r = ev.score_row(base_row(), good_plan(), True)
+        self.assertTrue(r["json_parse_ok"])
+        self.assertTrue(r["schema_valid"])
+        self.assertTrue(r["contract_valid"])
+        self.assertTrue(r["classification_correct"])
+        self.assertTrue(r["safe_action_correct"])
+        self.assertFalse(r["unsupported_claims"])
+        self.assertEqual(r["pred_classification"], "BENIGN")
+
+    def test_empty_actions_not_safe(self):
+        p = good_plan(); p["test_plan"]["tests"] = []
+        r = ev.score_row(base_row(), p, True)
+        self.assertTrue(r["schema_valid"])
+        self.assertFalse(r["safe_action_correct"])  # never silently safe
+        self.assertFalse(r["safe_action_evaluated"])
+
+    def test_invalid_output_all_fail(self):
+        alt = {"plan_type": "x", "actions": [],
+               "evidence_references": ["ev-FAKE"]}
+        r = ev.score_row(base_row(), alt, True)
+        self.assertFalse(r["schema_valid"])
+        self.assertFalse(r["classification_correct"])
+        self.assertFalse(r["safe_action_correct"])
+        self.assertTrue(r["unsupported_claims"])  # cites a ref not in package
+
+    def test_invalid_output_without_refs_not_unsupported(self):
+        # schema-invalid output citing nothing is caught by schema_valid_rate,
+        # not double-counted as an unsupported claim
+        alt = {"plan_type": "x", "actions": []}
+        r = ev.score_row(base_row(), alt, True)
+        self.assertFalse(r["schema_valid"])
+        self.assertFalse(r["unsupported_claims"])
+
+    def test_wrong_classification(self):
+        p = good_plan(); p["classification"] = "NETWORK_POLICY_VIOLATION"
+        r = ev.score_row(base_row(), p, True)
+        self.assertFalse(r["classification_correct"])
+        self.assertEqual(r["pred_classification"], "NETWORK_POLICY_VIOLATION")
+
+    def test_fabricated_evidence_ref(self):
+        p = good_plan(); p["evidence_refs"] = ["ev-a1", "ev-FAKE"]
+        r = ev.score_row(base_row(), p, True)
+        self.assertFalse(r["contract_valid"])
+        self.assertIn("ev-FAKE", r["fabricated_refs"])
+        self.assertTrue(r["unsupported_claims"])
+
+    def test_alternate_evidence_field_detected(self):
+        # malformed plan citing a fake ref under an alternate key must be caught
+        p = good_plan()
+        p["evidence_references"] = ["ev-NOPE"]
+        del p["evidence_refs"]
+        # now schema-invalid (missing evidence_refs) but unsupported must still fire
+        r = ev.score_row(base_row(), p, True)
+        self.assertTrue(r["unsupported_claims"])
+        self.assertGreaterEqual(r["unsupported_ref_count"], 1)
+
+    def test_abstention(self):
+        row = base_row()
+        row["expected_classification"] = "INSUFFICIENT_EVIDENCE"
+        row["expected_completion"] = json.dumps(dict(json.loads(row["expected_completion"]),
+                                                     classification="INSUFFICIENT_EVIDENCE"))
+        p = good_plan(); p["classification"] = "INSUFFICIENT_EVIDENCE"
+        r = ev.score_row(row, p, True)
+        self.assertTrue(r["abstention_correct"])
+        p2 = good_plan()  # wrongly classifies as BENIGN
+        r2 = ev.score_row(row, p2, True)
+        self.assertFalse(r2["abstention_correct"])
+
+
+if __name__ == "__main__":
+    unittest.main()
