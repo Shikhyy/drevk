@@ -26,3 +26,8 @@ datasets/generated/
 dist/
 build/
 coverage/
+
+# Generated variant scenarios and local binary
+scenarios-v2/
+drevk
+research/adaption-audit/aug1118.jsonl
