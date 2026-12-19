@@ -38,8 +38,9 @@ compound incidents, benign operations and insufficient-evidence abstention.
   secret blind test.
 - Held-out variant sample: 24 cases across three held-out scenario cases
   (`submission/eval-extra-sample.jsonl`).
-- Harness: `research/eval-harness/evaluate.py` (19 unit tests in
-  `test_evaluate.py`; strict `dre-v1` JSON-schema validation).
+- Harness: `research/eval-harness/evaluate.py` (35 evaluator unit tests in
+  `test_evaluate.py`; 4 variant-generator tests in `test_gen_variants.py`;
+  strict `dre-v1` JSON-schema validation).
 - Base-model baseline (hosted Qwen3.5-397B, rescored with the corrected
   harness): `metrics/*-v2.json` — JSON parse ≈1.0 but dre-v1 schema-valid
   rate 0.0, schema-gated classification accuracy 0.0 on both sets

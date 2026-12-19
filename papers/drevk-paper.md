@@ -19,10 +19,11 @@ simulator and oracle that generates oracle-labeled ground truth for five
 scenario families, and (iii) a constrained `dre-v1` output contract enforced
 by deterministic validators. On a frozen evaluation set, the untuned
 frontier baseline (Qwen3.5-397B) achieves **0% dre-v1 schema validity and
-0% schema-gated classification accuracy** on a frozen evaluation set
-despite producing valid JSON on every input (the zeros measure contract
-non-compliance, not reasoning quality — §7.2); the AutoScientist-trained adapter reaches a **0.8931 win-rate**
-against its untuned base on the platform's held-out comparison. We release
+0% schema-gated classification accuracy** despite producing parseable
+JSON on 29 of 30 outputs (the zeros measure contract non-compliance, not
+reasoning quality — §7.2); the AutoScientist-trained adapter reaches a
+**0.8931 platform-internal win-rate** against its untuned 4B base on the
+platform's held-out comparison. We release
 the model adapter, the 1,266-row training corpus, the evaluation harness,
 and a working demonstration under open licenses.
 
@@ -233,7 +234,7 @@ Two eval sets, never trained on:
   stratified cases from the three held-out scenario cases.
 
 Metrics (corrected harness, `evaluate.py` v2): JSON parse rate,
-dre-v1 schema-valid rate (strict `schemas/dre-v1-plan.schema.json`
+dre-v1 schema-valid rate (strict `schemas/drevk-plan.schema.json`
 validation — a parseable JSON object in a foreign schema does **not**
 count), contract-valid rate, schema-gated classification accuracy,
 macro-F1, decision
@@ -242,7 +243,8 @@ accuracy (never vacuously true — outputs with no evaluable actions fail),
 unsupported-evidence-ref rate (recursive extraction over parsed
 outputs; null when nothing parses), abstention accuracy. Harness:
 `research/eval-harness/evaluate.py` (OpenAI-compatible; temperature 0;
-19 unit tests).
+35 evaluator unit tests, plus 4 variant-generator determinism/split-safety
+tests).
 
 ### 7.2 Baseline: Qwen3.5-397B (untuned, hosted)
 
@@ -264,9 +266,12 @@ pass and alternate evidence field names went unread; metrics were
 rescored from saved predictions with the corrected harness —
 `metrics/*-v2.json`.)
 
-The baseline *always* produces syntactically valid JSON and never
-proposes a fabricated evidence reference — but it does not know the
-`dre-v1` contract. It emits a plausible but wrong "rehearsal plan"
+The baseline produces parseable JSON on 6/6 frozen and 23/24 held-out
+outputs (29/30 overall) and never proposes a fabricated evidence
+reference — recursive extraction examined 22 evidence refs on the frozen
+set and 132 on the held-out set, with 0 unsupported refs among the 6 and
+23 parsed outputs respectively — but it does not emit the `dre-v1`
+contract. It emits a plausible but wrong "rehearsal plan"
 schema, so every output fails schema validation and every diagnostic
 field scores zero. Because no output is schema-valid, safe-action and
 abstention correctness cannot be credited either. We emphasize that all
@@ -328,18 +333,18 @@ training distribution.
 
 ## 10. Conclusion
 
-DREVK demonstrates a pipeline in which a small specialist model, trained
+DREVK demonstrates a pipeline in which a small specialist model is trained
 on oracle-labeled deterministic simulator output under a strict evidence
-contract, is shaped toward a diagnostic capability that a much larger
-general-purpose frontier model lacks entirely on our benchmark — the
-untuned Qwen3.5-397B baseline scores 0% dre-v1 schema validity and 0%
-schema-gated classification accuracy under the corrected harness, while the adapter
-reaches a platform-internal win-rate of 0.8931 against its own untuned
-base. We are explicit that these are different measurements on different
-model pairings; a controlled same-harness base-vs-adapter comparison
-remains future work. The architecture's durable contribution is the
-separation of model proposal from deterministic enforcement: the model
-suggests, the oracle teaches, the validators dispose.
+contract. On our benchmark the untuned Qwen3.5-397B baseline fails the
+`dre-v1` output contract entirely (0% schema validity on 30 outputs) — a
+serialization/contract failure that says nothing about its underlying
+reasoning quality, which this benchmark does not measure. The fine-tuned
+adapter reaches a platform-internal win-rate of 0.8931 against its own
+untuned 4B base; no controlled same-harness base-vs-adapter comparison
+has been run, so we claim no improvement over any baseline. The
+architecture's durable contribution is the separation of model proposal
+from deterministic enforcement: the model suggests, the oracle teaches,
+the validators dispose.
 
 ---
 
