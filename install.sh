@@ -25,7 +25,10 @@
 set -eu
 
 REPO="Shikhyy/drevk"
-API="https://api.github.com/repos/${REPO}/releases"
+# DREVK_API_BASE / DREVK_DOWNLOAD_BASE exist for installer testing against a
+# local fixture server; production use leaves them unset.
+API="${DREVK_API_BASE:-https://api.github.com/repos/${REPO}/releases}"
+DOWNLOAD_BASE="${DREVK_DOWNLOAD_BASE:-https://github.com/${REPO}/releases/download}"
 OS="$(uname -s | tr '[:upper:]' '[:lower:]')"
 ARCH="$(uname -m)"
 
@@ -76,8 +79,11 @@ fi
 
 echo "drevk: installing ${VERSION} (${OS}/${ARCH})" >&2
 
-TARBALL="drevk_${VERSION}_${OS}_${ARCH}.tar.gz"
-BASE="https://github.com/${REPO}/releases/download/${VERSION}"
+# GoReleaser strips the leading "v" from tag names in artifact filenames:
+# tag v0.1.0 produces drevk_0.1.0_<os>_<arch>.tar.gz.
+ASSET_VERSION="${VERSION#v}"
+TARBALL="drevk_${ASSET_VERSION}_${OS}_${ARCH}.tar.gz"
+BASE="${DOWNLOAD_BASE}/${VERSION}"
 
 curl -fsSL -o "$WORK/$TARBALL" "$BASE/$TARBALL" || {
   echo "drevk: release asset not found: $TARBALL" >&2
@@ -110,16 +116,27 @@ if [ "$EXPECTED" != "$ACTUAL" ]; then
 fi
 echo "drevk: checksum verified ($ACTUAL)" >&2
 
-# Optional publisher-provenance check. checksums.txt alone authenticates
-# integrity, NOT the publisher. When cosign is available we verify the
-# published Sigstore bundle; a failed verification aborts the install.
+# Publisher-provenance check. checksums.txt alone authenticates integrity,
+# NOT the publisher. When cosign is available we verify the published
+# Sigstore bundle against the EXACT expected keyless identity — the release
+# workflow ref at this tag — and the GitHub Actions OIDC issuer. A valid
+# signature from any other identity is rejected; a verification failure
+# aborts the install. Only a missing bundle degrades to a warning.
+EXPECTED_IDENTITY="https://github.com/${REPO}/.github/workflows/release.yml@refs/tags/${VERSION}"
+EXPECTED_ISSUER="https://token.actions.githubusercontent.com"
 if command -v cosign >/dev/null 2>&1; then
   if curl -fsSL -o "$WORK/checksums.txt.sigstore.json" "$BASE/checksums.txt.sigstore.json" 2>/dev/null; then
-    if cosign verify-blob --bundle "$WORK/checksums.txt.sigstore.json" "$WORK/checksums.txt" >/dev/null 2>&1; then
+    if cosign verify-blob \
+        --bundle "$WORK/checksums.txt.sigstore.json" \
+        --certificate-identity "$EXPECTED_IDENTITY" \
+        --certificate-oidc-issuer "$EXPECTED_ISSUER" \
+        "$WORK/checksums.txt" >/dev/null 2>&1; then
       echo "drevk: cosign provenance verified for checksums.txt" >&2
+      echo "       identity: $EXPECTED_IDENTITY" >&2
     else
       echo "drevk: cosign verification FAILED for checksums.txt" >&2
-      echo "       refusing to install an artifact without verified provenance" >&2
+      echo "       (signature, identity or issuer mismatch)" >&2
+      echo "       refusing to install without verified provenance" >&2
       exit 1
     fi
   else
@@ -129,7 +146,9 @@ if command -v cosign >/dev/null 2>&1; then
 else
   echo "drevk: note: cosign not found — checksum verified (integrity only)." >&2
   echo "       To verify publisher provenance after install:" >&2
-  echo "         cosign verify-blob --bundle checksums.txt.sigstore.json checksums.txt" >&2
+  echo "         cosign verify-blob --bundle checksums.txt.sigstore.json \\" >&2
+  echo "           --certificate-identity \"$EXPECTED_IDENTITY\" \\" >&2
+  echo "           --certificate-oidc-issuer \"$EXPECTED_ISSUER\" checksums.txt" >&2
 fi
 
 # Validate archive member types and paths before extraction. Rejects

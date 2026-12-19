@@ -27,8 +27,10 @@ param()
 $ErrorActionPreference = 'Stop'
 
 $Repo       = 'Shikhyy/drevk'
-$Api        = "https://api.github.com/repos/$Repo/releases"
-$RawBase    = "https://github.com/$Repo/releases/download"
+# DREVK_API_BASE / DREVK_DOWNLOAD_BASE exist for installer testing against a
+# local fixture server; production use leaves them unset.
+$Api        = if ($env:DREVK_API_BASE) { $env:DREVK_API_BASE } else { "https://api.github.com/repos/$Repo/releases" }
+$RawBase    = if ($env:DREVK_DOWNLOAD_BASE) { $env:DREVK_DOWNLOAD_BASE } else { "https://github.com/$Repo/releases/download" }
 
 $arch = switch ($env:PROCESSOR_ARCHITECTURE) {
     'AMD64' { 'amd64' }
@@ -67,7 +69,10 @@ $work = Join-Path ([System.IO.Path]::GetTempPath()) ("drevk-install-" + [System.
 New-Item -ItemType Directory -Path $work -Force | Out-Null
 
 try {
-    $tarball = "drevk_${version}_windows_${arch}.zip"
+    # GoReleaser strips the leading "v" from tag names in artifact filenames:
+    # tag v0.1.0 produces drevk_0.1.0_windows_<arch>.zip.
+    $assetVersion = $version -replace '^v', ''
+    $tarball = "drevk_${assetVersion}_windows_${arch}.zip"
     $base = "$RawBase/$version"
     Write-Host "drevk: installing $version (windows/$arch)" -ForegroundColor DarkGray
 
@@ -98,26 +103,45 @@ try {
     }
     Write-Host "drevk: checksum verified ($actual)" -ForegroundColor DarkGray
 
-    # Optional publisher-provenance check: when cosign is installed, verify
-    # the published Sigstore bundle. A failed verification aborts install.
+    # Publisher-provenance check: when cosign is installed, verify the
+    # published Sigstore bundle against the EXACT expected keyless identity
+    # for this release — the release workflow ref at this tag — and the
+    # GitHub Actions OIDC issuer. A signature from any other identity is
+    # rejected. Verification failures are fatal; only a missing bundle
+    # downgrades to a warning. checksums.txt alone proves byte-integrity,
+    # never publisher authentication.
+    $expectedIdentity = "https://github.com/$Repo/.github/workflows/release.yml@refs/tags/$version"
+    $expectedIssuer = 'https://token.actions.githubusercontent.com'
     $cosign = Get-Command cosign -ErrorAction SilentlyContinue
     if ($cosign) {
         $bundlePath = Join-Path $work 'checksums.txt.sigstore.json'
+        $bundleDownloaded = $false
         try {
             Invoke-WebRequest -Uri "$base/checksums.txt.sigstore.json" -OutFile $bundlePath -UseBasicParsing
-            & cosign verify-blob --bundle $bundlePath $sumsPath | Out-Null
-            if ($LASTEXITCODE -eq 0) {
-                Write-Host 'drevk: cosign provenance verified for checksums.txt' -ForegroundColor DarkGray
-            } else {
-                Write-Error 'drevk: cosign verification FAILED for checksums.txt; refusing to install without verified provenance'
+            $bundleDownloaded = $true
+        } catch {
+            $bundleDownloaded = $false
+        }
+        if (-not $bundleDownloaded) {
+            Write-Warning "drevk: signature bundle unavailable for ${version}; install proceeds on checksum integrity only (not publisher auth)"
+        } else {
+            # Run OUTSIDE any catch: a non-zero exit or thrown error here is
+            # a verification failure and must terminate the install.
+            & cosign verify-blob `
+                --bundle $bundlePath `
+                --certificate-identity $expectedIdentity `
+                --certificate-oidc-issuer $expectedIssuer `
+                $sumsPath | Out-Null
+            if ($LASTEXITCODE -ne 0) {
+                Write-Error "drevk: cosign verification FAILED for checksums.txt (identity/issuer/signature mismatch); refusing to install"
                 exit 1
             }
-        } catch {
-            Write-Warning "drevk: signature bundle unavailable for ${version}; install proceeds on checksum integrity only (not publisher auth)"
+            Write-Host "drevk: cosign provenance verified for checksums.txt ($expectedIdentity)" -ForegroundColor DarkGray
         }
     } else {
         Write-Host 'drevk: note: cosign not found — checksum verified (integrity only).' -ForegroundColor DarkGray
-        Write-Host '       To verify publisher provenance: cosign verify-blob --bundle checksums.txt.sigstore.json checksums.txt'
+        Write-Host "       To verify publisher provenance:" -ForegroundColor DarkGray
+        Write-Host "         cosign verify-blob --bundle checksums.txt.sigstore.json --certificate-identity `"$expectedIdentity`" --certificate-oidc-issuer `"$expectedIssuer`" checksums.txt"
     }
 
     # Validate archive entry names and types before extraction: single
@@ -155,18 +179,19 @@ try {
     Expand-Archive -Path $zipPath -DestinationPath $extractDir -Force
     $payload = Join-Path $extractDir $prefix
 
-    # Stage BOTH binaries before touching the install directory.
+    # Stage BOTH binaries before touching the install directory. GoReleaser
+    # Windows archives contain drevk.exe and mcp-gateway.exe.
     $stage = Join-Path $work 'stage'
     New-Item -ItemType Directory -Path $stage -Force | Out-Null
-    foreach ($bin in 'drevk', 'mcp-gateway') {
+    foreach ($bin in 'drevk.exe', 'mcp-gateway.exe') {
         $src = Join-Path $payload $bin
         if (-not (Test-Path $src)) { Write-Error "drevk: archive is missing $bin"; exit 1 }
         Copy-Item $src (Join-Path $stage $bin) -Force
     }
 
     New-Item -ItemType Directory -Path $installDir -Force | Out-Null
-    foreach ($bin in 'drevk', 'mcp-gateway') {
-        $dst = Join-Path $installDir "$bin.exe"
+    foreach ($bin in 'drevk.exe', 'mcp-gateway.exe') {
+        $dst = Join-Path $installDir $bin
         # Atomic-ish install: write temp file then move over the target.
         $tmp = "$dst.tmp"
         Copy-Item (Join-Path $stage $bin) $tmp -Force

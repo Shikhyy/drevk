@@ -32,6 +32,8 @@ jobs:
         run: go test ./...
       - name: Installed-binary smoke test
         run: ./scripts/test-installed-binary.sh
+      - name: Installer regression tests
+        run: ./scripts/test-installer.sh
       - name: Compose config
         run: docker compose -f lab/compose.yaml config --quiet
 
@@ -62,6 +64,20 @@ jobs:
           tar -xzf "$(find dist -name 'drevk_*_linux_amd64.tar.gz' | head -1)" -C /tmp
           dir="$(find /tmp -maxdepth 1 -name 'drevk_*_linux_amd64' | head -1)"
           "$dir/drevk" version --json | grep -q 'SNAPSHOT'
+          # Native Linux runtime smoke: the cross-compiled linux/amd64 binary
+          # actually executes on this runner (not just cross-compilation).
+          work="$(mktemp -d)"
+          (cd "$work" && "$dir/drevk" list | grep -q 's1-c1-benign')
+          (cd "$work" && "$dir/drevk" rehearse --case s1-c1-benign --out run | grep -q 'oracle=PASS')
+          (cd "$work" && "$dir/drevk" verify --journal run/evidence.jsonl | grep -q 'journal valid')
+          # Windows archives must contain drevk.exe and mcp-gateway.exe —
+          # install.ps1 stages exactly these names.
+          for arch in amd64 arm64; do
+            zip="$(find dist -name "drevk_*_windows_${arch}.zip" | head -1)"
+            test -n "$zip"
+            unzip -l "$zip" | grep -q '/drevk.exe$'
+            unzip -l "$zip" | grep -q '/mcp-gateway.exe$'
+          done
 
   site:
     runs-on: ubuntu-latest
@@ -99,6 +115,29 @@ jobs:
         run: python3 research/eval-harness/test_evaluate.py
       - name: Compile-check demo and scripts
         run: python3 -m py_compile demo/diagnose.py research/eval-harness/evaluate.py research/eval-harness/build_splits.py research/variant-gen/gen_variants.py research/variant-gen/test_gen_variants.py
+
+  windows-installer:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Parse install.ps1
+        shell: pwsh
+        run: |
+          $errors = $null
+          [void][System.Management.Automation.Language.Parser]::ParseFile(
+            "$PWD/install.ps1", [ref]$null, [ref]$errors)
+          if ($errors.Count -gt 0) { $errors | ForEach-Object { Write-Error $_.Message }; exit 1 }
+      - name: Reject invalid DREVK_VERSION before any download
+        shell: pwsh
+        run: |
+          $env:DREVK_VERSION = 'v1.0;evil'
+          $env:DREVK_INSTALL_DIR = "$env:RUNNER_TEMP\drevk-bad"
+          pwsh -NoProfile -File "$PWD/install.ps1"
+          if ($LASTEXITCODE -eq 0) { Write-Error 'installer accepted an invalid version'; exit 1 }
+          if (Test-Path "$env:RUNNER_TEMP\drevk-bad") { Write-Error 'installer created files on rejection'; exit 1 }
 
   secrets:
     runs-on: ubuntu-latest

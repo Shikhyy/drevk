@@ -23,10 +23,17 @@ Options via environment:
 
 The installer detects OS/arch, downloads the matching archive and
 `checksums.txt`, verifies the SHA-256 checksum **before** extracting,
-validates archive member paths, installs atomically, and cleans up on both
-success and failure. It never executes downloaded content, never uses
-sudo, and never modifies your PATH — it prints the export line if needed.
-Re-running upgrades in place. No telemetry, no credentials.
+validates archive member paths (rejecting links, devices, absolute paths
+and `..` traversal), stages **both** binaries before replacing either,
+and cleans up on both success and failure. It never executes downloaded
+content, never uses sudo, and never modifies your PATH — it prints the
+export line if needed. Re-running upgrades in place. No telemetry, no
+credentials.
+
+**Atomicity note:** each binary is installed via write-temp-then-rename,
+so a single replacement is atomic. The `drevk`/`mcp-gateway` pair is not
+transactional: if the process is killed between the two renames you can
+be left with mismatched versions — re-run the installer to repair.
 
 Supported: macOS arm64/amd64, Linux x86_64/arm64. Anything else exits with
 an explicit unsupported-platform error.
@@ -85,14 +92,23 @@ grep 'drevk_<version>_<os>_<arch>.tar.gz' checksums.txt | shasum -a 256 -c -
 
 **Provenance (cosign, keyless):**
 
+The installers verify the bundle against the exact release-workflow
+identity when cosign is present. Manually:
+
 ```bash
-cosign verify-blob --bundle checksums.txt.sigstore.json checksums.txt
+cosign verify-blob \
+  --bundle checksums.txt.sigstore.json \
+  --certificate-identity "https://github.com/Shikhyy/drevk/.github/workflows/release.yml@refs/tags/<TAG>" \
+  --certificate-oidc-issuer "https://token.actions.githubusercontent.com" \
+  checksums.txt
 ```
 
-This resolves the Fulcio certificate and Rekor entry inside the bundle —
-binding the checksums to the release workflow's ephemeral key, this
-repository, the tag and the commit. No public key is distributed; trust
-roots come from Sigstore's TUF-rooted CA.
+Replace `<TAG>` with the release tag (e.g. `v0.1.0`). This resolves the
+Fulcio certificate and Rekor entry inside the bundle — binding the
+checksums to this repository's release workflow at that exact tag, under
+the GitHub Actions OIDC issuer. A valid signature from any other identity
+is rejected. No public key is distributed; trust roots come from
+Sigstore's TUF-rooted CA.
 
 **Attestation:**
 
