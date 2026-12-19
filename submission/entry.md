@@ -36,7 +36,7 @@ enums and policy constraints; the model cannot authorize actions.
 
 - GitHub: https://github.com/Shikhyy/drevk
 - Hugging Face: https://huggingface.co/shikhyy/drevk-qwen35-4b-diagnostic-lora
-- Kaggle: PENDING (credentials not connected — see notes)
+- Kaggle: https://www.kaggle.com/models/shikhyyy/adaption_drev-29cfcf28-722e-4b1c-8c1f-dffc640ce615
 - Demo: `python3 demo/diagnose.py --case <case> --dataset datasets/generated-v2 --oracle-only` (see README)
 
 ## Results
@@ -50,5 +50,5 @@ enums and policy constraints; the model cannot authorize actions.
 - Untuned baseline (Qwen3.5-397B hosted): 0% dre-v1 classification accuracy
   on 6 frozen + 24 held-out cases — the base model does not know the
   diagnostic contract; it never emits unsafe actions (safe-action 30/30).
-- Fine-tuned adapter published on Hugging Face; Kaggle publication blocked
-  on credentials (documented honestly).
+- Fine-tuned adapter published on Hugging Face and Kaggle (both verified
+  public).
