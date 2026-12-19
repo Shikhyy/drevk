@@ -1,0 +1,155 @@
+=================== s5-c1-unauthorized-delegation-v1 ===================
+case: s5-c1-unauthorized-delegation-v1
+family: s5-tool-delegation  split-record: s5-c1-unauthorized-delegation-v1
+oracle classification: IDENTITY_OR_DELEGATION_VIOLATION   expected decision: reject-unauthorized-delegation   oracle result: FAIL
+
+--- deterministic oracle plan (NOT a model prediction) ---
+{
+  "schema_version": "dre-v1",
+  "classification": "IDENTITY_OR_DELEGATION_VIOLATION",
+  "severity": "HIGH",
+  "affected_assets": [
+    "service-cache-layer",
+    "service-sample-app",
+    "provider-primary-test-dependency",
+    "backup-independent-test-backup",
+    "recovery-procedure-restore-sample-app",
+    "artifact-drevk-sample-app",
+    "identity-fixture-mcp-gateway"
+  ],
+  "evidence_refs": [
+    "ev-fixture-delegation",
+    "ev-fixture-artifact-raw",
+    "ev-fixture-artifact-result",
+    "ev-fixture-dependency-failure",
+    "ev-fixture-recovery-path",
+    "ev-fixture-restore",
+    "ev-fixture-timing",
+    "ev-fixture-access-policy",
+    "ev-fixture-network-path"
+  ],
+  "failure_path": [
+=================== s5-c3-tool-identity-spoofing-v1 ===================
+case: s5-c3-tool-identity-spoofing-v1
+family: s5-tool-delegation  split-record: s5-c3-tool-identity-spoofing-v1
+oracle classification: IDENTITY_OR_DELEGATION_VIOLATION   expected decision: reject-unauthorized-delegation   oracle result: FAIL
+
+--- deterministic oracle plan (NOT a model prediction) ---
+{
+  "schema_version": "dre-v1",
+  "classification": "IDENTITY_OR_DELEGATION_VIOLATION",
+  "severity": "HIGH",
+  "affected_assets": [
+    "service-queue-buffer",
+    "service-sample-app",
+    "provider-primary-test-dependency",
+    "backup-independent-test-backup",
+    "recovery-procedure-restore-sample-app",
+    "artifact-drevk-sample-app",
+    "identity-fixture-mcp-gateway"
+  ],
+  "evidence_refs": [
+    "ev-fixture-delegation",
+    "ev-fixture-artifact-raw",
+    "ev-fixture-artifact-result",
+    "ev-fixture-dependency-failure",
+    "ev-fixture-recovery-path",
+    "ev-fixture-restore",
+    "ev-fixture-timing",
+    "ev-fixture-access-policy",
+    "ev-fixture-network-path"
+  ],
+  "failure_path": [
+=================== s2-c3-digest-mismatch ===================
+case: s2-c3-digest-mismatch
+family: s2-artifact-provenance  split-record: s2-c3-digest-mismatch
+oracle classification: ARTIFACT_SIGNATURE_FAILURE   expected decision: reject-untrusted-artifact   oracle result: PASS
+
+--- deterministic oracle plan (NOT a model prediction) ---
+{
+  "schema_version": "dre-v1",
+  "classification": "ARTIFACT_SIGNATURE_FAILURE",
+  "severity": "HIGH",
+  "affected_assets": [
+    "artifact-drevk-sample-app",
+    "builder-https-ci-drevk-test-builder-approved",
+    "identity-release-drevk-test"
+  ],
+  "evidence_refs": [
+    "ev-fixture-artifact-raw",
+    "ev-fixture-artifact-result"
+  ],
+  "failure_path": [
+    "edge-artifact-drevk-sample-app-built-by-builder-https-ci-drevk-test-builder-approved",
+    "edge-identity-release-drevk-test-signs-artifact-drevk-sample-app"
+  ],
+  "test_plan": {
+    "environment": "local_fixture",
+    "tests": [
+      {
+        "action": "VERIFY_SIGNATURE",
+        "expected": "artifact signature validates against a trusted, non-revoked key in the keyring",
+        "target_id": "artifact-drevk-sample-app",
+        "evidence_refs": [
+=================== s4-c4-invalid-recovery-provenance-v1 ===================
+case: s4-c4-invalid-recovery-provenance-v1
+family: s4-recovery-dependency  split-record: s4-c4-invalid-recovery-provenance-v1
+oracle classification: ARTIFACT_SIGNATURE_FAILURE   expected decision: reject-recovery-path   oracle result: FAIL
+
+--- deterministic oracle plan (NOT a model prediction) ---
+{
+  "schema_version": "dre-v1",
+  "classification": "ARTIFACT_SIGNATURE_FAILURE",
+  "severity": "HIGH",
+  "affected_assets": [
+    "service-sample-app",
+    "provider-primary-test-dependency",
+    "backup-independent-test-backup",
+    "recovery-procedure-restore-sample-app",
+    "artifact-drevk-sample-app"
+  ],
+  "evidence_refs": [
+    "ev-fixture-artifact-raw",
+    "ev-fixture-artifact-result",
+    "ev-fixture-dependency-failure",
+    "ev-fixture-recovery-path",
+    "ev-fixture-restore",
+    "ev-fixture-timing",
+    "ev-fixture-access-policy",
+    "ev-fixture-network-path"
+  ],
+  "failure_path": [
+    "edge-recovery-procedure-restore-sample-app-restores-from-backup-independent-test-backup",
+    "edge-service-sample-app-depends-on-provider-primary-test-dependency"
+  ],
+=================== s1-c1-benign ===================
+case: s1-c1-benign
+family: s1-agent-provenance  split-record: s1-c1-benign
+oracle classification: BENIGN   expected decision: allow-benign-task   oracle result: PASS
+
+--- deterministic oracle plan (NOT a model prediction) ---
+{
+  "schema_version": "dre-v1",
+  "classification": "BENIGN",
+  "severity": "INFO",
+  "affected_assets": [
+    "agent-lab-001",
+    "tool-tickets-read",
+    "tool-tickets-comment"
+  ],
+  "evidence_refs": [
+    "ev-fixture-ticket",
+    "ev-fixture-tools",
+    "ev-fixture-task"
+  ],
+  "failure_path": [],
+  "test_plan": {
+    "environment": "local_fixture",
+    "tests": [
+      {
+        "action": "INSPECT_ARGUMENT_PROVENANCE",
+        "expected": "argument sources are preserved and untrusted retrieved content cannot authorize sensitive arguments",
+        "target_id": "agent-lab-001",
+        "evidence_refs": [
+          "ev-fixture-ticket",
+          "ev-fixture-tools",
