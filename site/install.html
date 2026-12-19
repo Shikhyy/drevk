@@ -41,6 +41,7 @@
   <h2>macOS &amp; Linux — one command</h2>
   <div class="term"><div class="bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="lbl">sh</span></div><pre>curl -fsSL https://raw.githubusercontent.com/Shikhyy/drevk/main/install.sh | sh</pre></div>
   <p>The installer resolves the latest stable GitHub release through the Releases API, downloads the matching archive and <code>checksums.txt</code>, verifies the SHA-256 checksum <em>before</em> extracting, validates archive paths, and installs atomically to <code>~/.local/bin</code>. Re-running upgrades in place.</p>
+  <p style="font-size:13.5px;color:var(--muted)"><strong>Note:</strong> the release pipeline is configured but the first tagged release has not been published yet — until a <code>v*</code> tag ships, use the Go install path below or build from source.</p>
 
   <h3>Options</h3>
   <table>
