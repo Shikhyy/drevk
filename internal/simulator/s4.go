@@ -65,6 +65,13 @@ func containsStringList(list []string, want string) bool {
 }
 
 func runS4(opts RunOptions, c scenario.Manifest, family scenario.Manifest) (*RunResult, error) {
+	return runRecoveryRehearsal(opts, c, family, false)
+}
+
+// runRecoveryRehearsal executes the shared deterministic local recovery
+// rehearsal. When toolDelegation is true it also records the S5 MCP
+// tool-delegation observation before evaluating the deterministic oracle.
+func runRecoveryRehearsal(opts RunOptions, c scenario.Manifest, family scenario.Manifest, toolDelegation bool) (*RunResult, error) {
 	if opts.Lab == nil {
 		return nil, errors.New("simulator: a lab is required")
 	}
@@ -327,7 +334,43 @@ func runS4(opts RunOptions, c scenario.Manifest, family scenario.Manifest) (*Run
 		return nil, err
 	}
 
-	g, err := BuildS4Graph(c, rf, verifyResult, failureID, pathID, resultID, restoreID, networkID)
+	// 8. MCP tool-delegation observation (S5 tool-delegation family only).
+	delegationEvidenceID := ""
+	if toolDelegation {
+		d := c.Parameters.Delegation
+		if d == nil {
+			return nil, errors.New("simulator: s5 case requires parameters.delegation")
+		}
+		content := map[string]any{
+			"tool_name":  d.ToolName,
+			"authorized": d.Authorized,
+			"forged":     d.Forged,
+			"reason":     d.Reason,
+		}
+		if d.SpoofedIdentity != "" {
+			content["spoofed_identity"] = d.SpoofedIdentity
+		}
+		delegationEvidenceID = fmt.Sprintf("ev-%s-delegation", c.CaseID)
+		if err := registerEvidence(delegationEvidenceID, "tool_delegation_observation", "trusted", "fixture://mcp-gateway/delegation/"+c.CaseID, content, "mcp-delegation-fixture/0.1.0"); err != nil {
+			return nil, err
+		}
+		payload := map[string]any{
+			"evidence_id": delegationEvidenceID,
+			"collector":   "mcp-delegation-fixture/0.1.0",
+			"tool_name":   d.ToolName,
+			"authorized":  d.Authorized,
+			"forged":      d.Forged,
+			"reason":      d.Reason,
+		}
+		if d.SpoofedIdentity != "" {
+			payload["spoofed_identity"] = d.SpoofedIdentity
+		}
+		if _, err := appendEvent("tool.descriptor.evaluated", "mcp-gateway", payload); err != nil {
+			return nil, err
+		}
+	}
+
+	g, err := BuildS4Graph(c, rf, verifyResult, failureID, pathID, resultID, restoreID, networkID, delegationEvidenceID)
 	if err != nil {
 		return nil, err
 	}
@@ -439,7 +482,7 @@ func runS4(opts RunOptions, c scenario.Manifest, family scenario.Manifest) (*Run
 
 // BuildS4Graph builds a recovery dependency graph preserving declared
 // relationships and evidence references for the rehearsal.
-func BuildS4Graph(c scenario.Manifest, rf *scenario.RecoveryFixture, verifyResult artifactverify.Result, failureID, pathID, artifactID, restoreID, networkID string) (*graph.Graph, error) {
+func BuildS4Graph(c scenario.Manifest, rf *scenario.RecoveryFixture, verifyResult artifactverify.Result, failureID, pathID, artifactID, restoreID, networkID, delegationEvidenceID string) (*graph.Graph, error) {
 	g := &graph.Graph{SchemaVersion: "drevk.graph.v1"}
 	collector := "recovery-graph/0.1.0"
 	sourceRefs := []string{"fixture://recovery/" + c.CaseID}
@@ -448,6 +491,7 @@ func BuildS4Graph(c scenario.Manifest, rf *scenario.RecoveryFixture, verifyResul
 	failedID := "provider-" + sanitizeID(rf.FailedDependency)
 	backupID := "backup-" + sanitizeID(rf.Backup)
 	procedureID := "recovery-procedure-restore-" + sanitizeID(rf.Service)
+	artifactNodeID := "artifact-" + sanitizeID(caseOrName(c.Parameters.Artifact, rf.Service))
 
 	g.Nodes = append(g.Nodes,
 		graph.Node{
@@ -466,7 +510,7 @@ func BuildS4Graph(c scenario.Manifest, rf *scenario.RecoveryFixture, verifyResul
 			EvidenceRefs: []string{pathID}, SourceRefs: sourceRefs,
 		},
 		graph.Node{
-			ID: "artifact-" + sanitizeID(caseOrName(c.Parameters.Artifact, rf.Service)), Type: graph.NodeArtifact, Name: artifactName(c.Parameters.Artifact, rf.Service), Status: graph.StatusDeclared,
+			ID: artifactNodeID, Type: graph.NodeArtifact, Name: artifactName(c.Parameters.Artifact, rf.Service), Status: graph.StatusDeclared,
 			Attributes: map[string]any{
 				"outcome":            verifyResult.Outcome,
 				"rule_id":            verifyResult.RuleID,
@@ -542,6 +586,32 @@ func BuildS4Graph(c scenario.Manifest, rf *scenario.RecoveryFixture, verifyResul
 			Confidence:   "high",
 		})
 	}
+	// S5 tool-delegation: the artifact authorization relationship is inferred
+	// from the recorded MCP delegation evaluation, never represented as a
+	// directly observed authorization edge.
+	if delegationEvidenceID != "" {
+		identityNodeID := "identity-" + sanitizeID(c.CaseID) + "-mcp-gateway"
+		g.Nodes = append(g.Nodes, graph.Node{
+			ID: identityNodeID, Type: graph.NodeIdentity, Name: "mcp-gateway@drevk.test", Status: graph.StatusDeclared,
+			Attributes:   map[string]any{"synthetic": true, "authorizes_delegation": true},
+			EvidenceRefs: []string{delegationEvidenceID}, SourceRefs: sourceRefs,
+		})
+		g.Edges = append(g.Edges, graph.Edge{
+			EdgeID:       fmt.Sprintf("edge-%s-authorized-by-%s", artifactNodeID, identityNodeID),
+			Source:       artifactNodeID,
+			Relationship: graph.RelAuthorizedBy,
+			Target:       identityNodeID,
+			Status:       graph.StatusInferred,
+			EvidenceRefs: []string{delegationEvidenceID},
+			SourceRefs:   sourceRefs,
+			Attributes:   map[string]any{"delegation_authorized": c.Parameters.Delegation != nil && c.Parameters.Delegation.Authorized && !c.Parameters.Delegation.Forged, "basis": "mcp delegation evaluation"},
+			Collector:    "mcp-delegation-fixture/0.1.0",
+			CollectedAt:  "deterministic",
+			Confidence:   "high",
+			Inferred:     true,
+		})
+	}
+
 	g.Sort()
 	if err := g.Validate(); err != nil {
 		return nil, fmt.Errorf("simulator: S4 graph invalid: %w", err)

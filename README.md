@@ -4,7 +4,7 @@
 
 DREVK is an open-source defensive platform that combines agent/tool provenance, cryptographic software-supply-chain verification, network dependency analysis, and sandboxed resilience rehearsals. Its specialist model converts structured incident evidence into a constrained, evidence-grounded test plan. Deterministic controls—not the model—decide whether a plan is permitted and whether a verification actually passed.
 
-> **Status:** Local deterministic simulator, scenario, evidence, network, recovery and dataset generator/validator are implemented for S1–S4. No Adaption training run has been launched; the generated dataset is small (17 rows) and not yet uploaded.
+> **Status:** Local deterministic simulator, scenario, evidence, network, recovery and dataset generator/validator are implemented for S1–S5. Two Adaption runs (seed dataset generation and train adaptation) completed with 9/70 credits consumed; no AutoScientist training run has been launched. The generated dataset is small (24 accepted rows, including 7 valid adverse diagnostics) and not yet uploaded.
 
 ## Start here
 

@@ -1,14 +1,15 @@
 # Roadmap
 
-Status (December 2026): M1–M4 are implemented locally (simulator, scenarios, dataset generator/validator with 17 rows, sealed test split, `drevk dataset generate|validate`). M4 (Adaption experiment) runs have completed (2 runs launched, 9/70 credits consumed, both succeeded). No Adaption training run has completed yet, but the seed and adaptation runs both succeeded.
+Status (December 2026): M1–M4 are implemented locally (simulator, scenarios S1–S5, dataset generator/validator with 24 accepted rows including 7 valid adverse diagnostics, frozen 2-row sealed test split, `drevk dataset generate|validate`). M4 has 2 completed Adaption runs (seed dataset generation and train adaptation, 9/70 credits consumed); no AutoScientist training run has completed yet.
 
 ## MVP — local single-node lab
 - Docker Compose environment.
-- Four canonical scenarios (S1–S4).
+- Canonical scenarios S1–S4 plus integrated S5 tool-delegation family.
 - Evidence journal and dependency graph.
 - Cosign/provenance validation.
 - Restricted MCP trace capture.
-- Dataset generator and CLI (`drevk dataset generate|validate`).
+- Versioned expected-outcome contract (`drevk.expected-outcome.v1`), explicit legacy handling and independent diagnostic validation (`drevk.diagnostic.v1`).
+- Dataset generator and CLI (`drevk dataset generate|validate`) emitting 24 accepted rows (18 train, 4 validation, 2 sealed test) with a frozen byte-identical sealed test split.
 - Adaption runs: 2 launched, both succeeded, 9/70 credits consumed, 61 remaining.
 
 ## v0.2 — developer workflow

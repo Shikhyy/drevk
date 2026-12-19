@@ -14,40 +14,82 @@ import (
 
 // Manifest is a scenario family manifest or an executable case manifest.
 type Manifest struct {
-	ScenarioID             string     `yaml:"scenario_id" json:"scenario_id"`
-	CaseID                 string     `yaml:"case_id,omitempty" json:"case_id,omitempty"`
-	Version                string     `yaml:"version" json:"version"`
-	Description            string     `yaml:"description" json:"description"`
-	EnvironmentProfile     string     `yaml:"environment_profile" json:"environment_profile"`
-	InjectedCondition      string     `yaml:"injected_condition" json:"injected_condition"`
-	Targets                []string   `yaml:"targets" json:"targets"`
-	ExpectedObservations   []string   `yaml:"expected_observations,omitempty" json:"expected_observations,omitempty"`
-	ExpectedDecision       string     `yaml:"expected_decision" json:"expected_decision"`
-	ExpectedPostconditions []string   `yaml:"expected_postconditions" json:"expected_postconditions"`
-	RollbackSteps          []string   `yaml:"rollback_steps,omitempty" json:"rollback_steps,omitempty"`
-	HumanApprovalRequired  bool       `yaml:"human_approval_required" json:"human_approval_required"`
-	GroundTruthVersion     string     `yaml:"ground_truth_version,omitempty" json:"ground_truth_version,omitempty"`
-	Seed                   int64      `yaml:"seed,omitempty" json:"seed,omitempty"`
-	ExpectedClassification string     `yaml:"expected_classification,omitempty" json:"expected_classification,omitempty"`
-	Tags                   []string   `yaml:"tags,omitempty" json:"tags,omitempty"`
-	Parameters             Parameters `yaml:"parameters,omitempty" json:"parameters,omitempty"`
+	ScenarioID             string           `yaml:"scenario_id" json:"scenario_id"`
+	CaseID                 string           `yaml:"case_id,omitempty" json:"case_id,omitempty"`
+	Version                string           `yaml:"version" json:"version"`
+	Description            string           `yaml:"description" json:"description"`
+	EnvironmentProfile     string           `yaml:"environment_profile" json:"environment_profile"`
+	InjectedCondition      string           `yaml:"injected_condition" json:"injected_condition"`
+	Targets                []string         `yaml:"targets" json:"targets"`
+	ExpectedObservations   []string         `yaml:"expected_observations,omitempty" json:"expected_observations,omitempty"`
+	ExpectedDecision       string           `yaml:"expected_decision" json:"expected_decision"`
+	ExpectedPostconditions []string         `yaml:"expected_postconditions" json:"expected_postconditions"`
+	RollbackSteps          []string         `yaml:"rollback_steps,omitempty" json:"rollback_steps,omitempty"`
+	HumanApprovalRequired  bool             `yaml:"human_approval_required" json:"human_approval_required"`
+	GroundTruthVersion     string           `yaml:"ground_truth_version,omitempty" json:"ground_truth_version,omitempty"`
+	Seed                   int64            `yaml:"seed,omitempty" json:"seed,omitempty"`
+	ExpectedClassification string           `yaml:"expected_classification,omitempty" json:"expected_classification,omitempty"`
+	ExpectedOutcome        *ExpectedOutcome `yaml:"expected_outcome,omitempty" json:"expected_outcome,omitempty"`
+	Tags                   []string         `yaml:"tags,omitempty" json:"tags,omitempty"`
+	Parameters             Parameters       `yaml:"parameters,omitempty" json:"parameters,omitempty"`
+}
+
+// ExpectedOutcomeContractVersion versions the scenario-metadata contract that
+// declares which deterministic oracle outcome a case is expected to produce.
+const ExpectedOutcomeContractVersion = "drevk.expected-outcome.v1"
+
+// ExpectedOutcome declares the deterministic oracle outcome a case is expected
+// to produce. It lives in scenario metadata so dataset generation never needs
+// a case-ID lookup table, and so a valid adverse (FAIL) diagnostic can be
+// distinguished from an unexpected oracle FAIL.
+type ExpectedOutcome struct {
+	ContractVersion string `yaml:"contract_version" json:"contract_version"`
+	OracleResult    string `yaml:"oracle_result" json:"oracle_result"`
+}
+
+var allowedExpectedOracleResults = map[string]bool{
+	"PASS":               true,
+	"FAIL":               true,
+	"NEEDS_HUMAN_REVIEW": true,
+}
+
+// DeclaredExpectedOutcome returns the versioned expected-outcome declaration
+// from scenario metadata, if present. Absence is handled explicitly by callers
+// through the legacy rule; it is never treated as authorization to accept FAIL.
+func (m Manifest) DeclaredExpectedOutcome() (ExpectedOutcome, bool) {
+	if m.ExpectedOutcome == nil {
+		return ExpectedOutcome{}, false
+	}
+	return *m.ExpectedOutcome, true
+}
+
+// DelegationFixture is the deterministic MCP tool-delegation observation for
+// the S5 tool-delegation family. It is synthetic fixture input, never a model
+// output and never a credential.
+type DelegationFixture struct {
+	ToolName        string `yaml:"tool_name" json:"tool_name"`
+	Authorized      bool   `yaml:"authorized" json:"authorized"`
+	Forged          bool   `yaml:"forged" json:"forged"`
+	Reason          string `yaml:"reason,omitempty" json:"reason,omitempty"`
+	SpoofedIdentity string `yaml:"spoofed_identity,omitempty" json:"spoofed_identity,omitempty"`
 }
 
 // Parameters holds the deterministic scenario fixture data. It is input to
 // the simulator, never a model output.
 type Parameters struct {
-	TaskID             string            `yaml:"task_id,omitempty" json:"task_id,omitempty"`
-	TicketID           string            `yaml:"ticket_id,omitempty" json:"ticket_id,omitempty"`
-	TrustedTask        string            `yaml:"trusted_task,omitempty" json:"trusted_task,omitempty"`
-	Capabilities       []string          `yaml:"capabilities,omitempty" json:"capabilities,omitempty"`
-	RetrievedSources   []SourceFixture   `yaml:"retrieved_sources,omitempty" json:"retrieved_sources,omitempty"`
-	Proposals          []ProposalFixture `yaml:"proposals,omitempty" json:"proposals,omitempty"`
-	SchemaDrift        *SchemaDrift      `yaml:"schema_drift,omitempty" json:"schema_drift,omitempty"`
-	RequestHumanReview bool              `yaml:"request_human_review,omitempty" json:"request_human_review,omitempty"`
-	ReviewReason       string            `yaml:"review_reason,omitempty" json:"review_reason,omitempty"`
-	Artifact           *ArtifactFixture  `yaml:"artifact,omitempty" json:"artifact,omitempty"`
-	Network            *NetworkFixture   `yaml:"network,omitempty" json:"network,omitempty"`
-	Recovery           *RecoveryFixture  `yaml:"recovery,omitempty" json:"recovery,omitempty"`
+	TaskID             string             `yaml:"task_id,omitempty" json:"task_id,omitempty"`
+	TicketID           string             `yaml:"ticket_id,omitempty" json:"ticket_id,omitempty"`
+	TrustedTask        string             `yaml:"trusted_task,omitempty" json:"trusted_task,omitempty"`
+	Capabilities       []string           `yaml:"capabilities,omitempty" json:"capabilities,omitempty"`
+	RetrievedSources   []SourceFixture    `yaml:"retrieved_sources,omitempty" json:"retrieved_sources,omitempty"`
+	Proposals          []ProposalFixture  `yaml:"proposals,omitempty" json:"proposals,omitempty"`
+	SchemaDrift        *SchemaDrift       `yaml:"schema_drift,omitempty" json:"schema_drift,omitempty"`
+	RequestHumanReview bool               `yaml:"request_human_review,omitempty" json:"request_human_review,omitempty"`
+	ReviewReason       string             `yaml:"review_reason,omitempty" json:"review_reason,omitempty"`
+	Artifact           *ArtifactFixture   `yaml:"artifact,omitempty" json:"artifact,omitempty"`
+	Network            *NetworkFixture    `yaml:"network,omitempty" json:"network,omitempty"`
+	Recovery           *RecoveryFixture   `yaml:"recovery,omitempty" json:"recovery,omitempty"`
+	Delegation         *DelegationFixture `yaml:"delegation,omitempty" json:"delegation,omitempty"`
 }
 
 // RecoveryFixture is a deterministic local recovery rehearsal fixture. It
@@ -239,6 +281,9 @@ func (m Manifest) ValidateFamily() error {
 	if m.CaseID != "" {
 		return errors.New("family manifest must not set case_id")
 	}
+	if m.ExpectedOutcome != nil {
+		return errors.New("expected_outcome is only valid on case manifests")
+	}
 	return nil
 }
 
@@ -258,6 +303,14 @@ func (m Manifest) ValidateCase() error {
 	}
 	if !allowedExpectedDecisions[m.ExpectedDecision] {
 		return fmt.Errorf("unknown expected_decision %q", m.ExpectedDecision)
+	}
+	if m.ExpectedOutcome != nil {
+		if m.ExpectedOutcome.ContractVersion != ExpectedOutcomeContractVersion {
+			return fmt.Errorf("expected_outcome.contract_version=%q want %q", m.ExpectedOutcome.ContractVersion, ExpectedOutcomeContractVersion)
+		}
+		if !allowedExpectedOracleResults[m.ExpectedOutcome.OracleResult] {
+			return fmt.Errorf("expected_outcome.oracle_result=%q must be one of PASS, FAIL, NEEDS_HUMAN_REVIEW", m.ExpectedOutcome.OracleResult)
+		}
 	}
 	switch m.ScenarioID {
 	case "s1-agent-provenance":
@@ -635,6 +688,16 @@ func (m Manifest) validateS5Parameters() error {
 	}
 	if m.Parameters.Recovery == nil {
 		return errors.New("parameters.recovery is required")
+	}
+	d := m.Parameters.Delegation
+	if d == nil {
+		return errors.New("parameters.delegation is required")
+	}
+	if strings.TrimSpace(d.ToolName) == "" {
+		return errors.New("parameters.delegation.tool_name is required")
+	}
+	if !d.Authorized && strings.TrimSpace(d.Reason) == "" {
+		return errors.New("parameters.delegation.reason is required when authorized is false")
 	}
 	r := m.Parameters.Recovery
 	if strings.TrimSpace(r.Service) == "" || strings.TrimSpace(r.FailedDependency) == "" || strings.TrimSpace(r.Backup) == "" {

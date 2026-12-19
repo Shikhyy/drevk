@@ -97,6 +97,28 @@
         "INSUFFICIENT_EVIDENCE"
       ]
     },
+    "expected_outcome": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "contract_version",
+        "oracle_result"
+      ],
+      "properties": {
+        "contract_version": {
+          "type": "string",
+          "const": "drevk.expected-outcome.v1"
+        },
+        "oracle_result": {
+          "type": "string",
+          "enum": [
+            "PASS",
+            "FAIL",
+            "NEEDS_HUMAN_REVIEW"
+          ]
+        }
+      }
+    },
     "tags": {
       "type": "array",
       "items": {
@@ -383,6 +405,33 @@
               "type": "boolean"
             },
             "reference_artifact": {
+              "type": "string"
+            }
+          }
+        },
+        "delegation": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "tool_name",
+            "authorized",
+            "forged"
+          ],
+          "properties": {
+            "tool_name": {
+              "type": "string",
+              "minLength": 1
+            },
+            "authorized": {
+              "type": "boolean"
+            },
+            "forged": {
+              "type": "boolean"
+            },
+            "reason": {
+              "type": "string"
+            },
+            "spoofed_identity": {
               "type": "string"
             }
           }

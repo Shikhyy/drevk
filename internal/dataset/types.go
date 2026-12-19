@@ -13,15 +13,30 @@ import (
 )
 
 const (
-	DatasetName                  = "DREVK-TrustTraces"
-	DatasetVersionDefault        = "0.1.0-simulator"
-	DatasetManifestSchemaVersion = "drevk.dataset-manifest.v1"
-	GeneratorVersion             = "dataset-generator/0.1.0"
-	GroundTruthVersion           = "oracle-v1"
-	PromptSchemaVersion          = "dre-v1"
-	PromptTask                   = "incident_to_rehearsal_plan"
-	GroundTruthRefPrefix         = "oracle://oracle-v1/"
+	DatasetName                   = "DREVK-TrustTraces"
+	DatasetVersionDefault         = "0.1.0-simulator"
+	DatasetManifestSchemaVersion  = "drevk.dataset-manifest.v1"
+	GeneratorVersion              = "dataset-generator/0.1.0"
+	GroundTruthVersion            = "oracle-v1"
+	PromptSchemaVersion           = "dre-v1"
+	PromptTask                    = "incident_to_rehearsal_plan"
+	GroundTruthRefPrefix          = "oracle://oracle-v1/"
+	DiagnosticContractVersion     = "drevk.diagnostic.v1"
+	SealedSplitContractVersion    = "drevk.sealed-split.v1"
+	LegacyOutcomeContractVersion  = "drevk.legacy-outcome.v1"
+	LegacyExpectedOutcome         = "PASS_OR_NEEDS_HUMAN_REVIEW"
+	ExpectedOutcomeSourceScenario = "scenario_manifest"
+	ExpectedOutcomeSourceLegacy   = "legacy-default"
 )
+
+// BaselineSealedTestCases is the frozen sealed test split contract. These two
+// pre-M4 baseline cases must remain the only test.jsonl rows and must remain
+// byte-identical. New scenario families (including S5) are never placed in the
+// sealed test split.
+var BaselineSealedTestCases = []string{
+	"s1-c1-benign",
+	"s2-c4-missing-provenance",
+}
 
 // AllowedActions is the fixed model test-plan action enum from
 // schemas/drevk-plan.schema.json. Model output is never executed directly.
@@ -174,35 +189,78 @@ type EventRecord struct {
 	ObservedAt      string `json:"observed_at"`
 }
 
+// DiagnosticCheck is one independent correctness check evaluated for a
+// scenario case's diagnostic metadata, completion and oracle evidence.
+type DiagnosticCheck struct {
+	ID     string `json:"id"`
+	Passed bool   `json:"passed"`
+	Detail string `json:"detail,omitempty"`
+}
+
+// DiagnosticValidation is the versioned per-case diagnostic validation result.
+type DiagnosticValidation struct {
+	Valid         bool              `json:"valid"`
+	Checks        []DiagnosticCheck `json:"checks"`
+	FailureReason string            `json:"failure_reason,omitempty"`
+}
+
 // GroundTruthEntry is one sealed-or-train sidecar oracle record keyed by
 // ground_truth_ref. It captures the scenario manifest, source/graph IDs, raw
-// verifier outcomes and event sequence behind each training row.
+// verifier outcomes, event sequence, versioned expected-outcome contract and
+// independently validated diagnostic metadata behind each training row.
 type GroundTruthEntry struct {
-	GroundTruthRef         string               `json:"ground_truth_ref"`
-	Split                  string               `json:"split"`
-	CaseID                 string               `json:"case_id"`
-	ScenarioID             string               `json:"scenario_id"`
-	ScenarioFamily         string               `json:"scenario_family"`
-	ScenarioTemplate       string               `json:"scenario_template"`
-	EnvironmentID          string               `json:"environment_id"`
-	RunID                  string               `json:"run_id"`
-	ScenarioVersion        string               `json:"scenario_version"`
-	GroundTruthVersion     string               `json:"ground_truth_version"`
-	ExpectedDecision       string               `json:"expected_decision"`
-	Classification         string               `json:"classification"`
-	HumanApprovalRequired  bool                 `json:"human_approval_required"`
-	OracleResult           oracle.Result        `json:"oracle_result"`
-	ScenarioManifestSHA256 string               `json:"scenario_manifest_sha256"`
-	ScenarioManifest       json.RawMessage      `json:"scenario_manifest"`
-	SourceIDs              []string             `json:"source_ids"`
-	EvidenceIDs            []string             `json:"evidence_ids"`
-	PromptEvidenceIDs      []string             `json:"prompt_evidence_ids"`
-	GraphNodeIDs           []string             `json:"graph_node_ids"`
-	GraphEdgeIDs           []string             `json:"graph_edge_ids"`
-	RawVerifierOutcomes    []RawVerifierOutcome `json:"raw_verifier_outcomes"`
-	EventSequence          []EventRecord        `json:"event_sequence"`
-	JournalHeadHash        string               `json:"journal_head_hash"`
-	JournalEventCount      int                  `json:"journal_event_count"`
+	GroundTruthRef                 string               `json:"ground_truth_ref"`
+	Split                          string               `json:"split"`
+	CaseID                         string               `json:"case_id"`
+	ScenarioID                     string               `json:"scenario_id"`
+	ScenarioFamily                 string               `json:"scenario_family"`
+	ScenarioTemplate               string               `json:"scenario_template"`
+	EnvironmentID                  string               `json:"environment_id"`
+	RunID                          string               `json:"run_id"`
+	ScenarioVersion                string               `json:"scenario_version"`
+	GroundTruthVersion             string               `json:"ground_truth_version"`
+	ExpectedDecision               string               `json:"expected_decision"`
+	Classification                 string               `json:"classification"`
+	HumanApprovalRequired          bool                 `json:"human_approval_required"`
+	OracleResult                   oracle.Result        `json:"oracle_result"`
+	DiagnosticContractVersion      string               `json:"diagnostic_contract_version"`
+	ExpectedOutcome                string               `json:"expected_outcome"`
+	ExpectedOutcomeContractVersion string               `json:"expected_outcome_contract_version"`
+	ExpectedOutcomeSource          string               `json:"expected_outcome_source"`
+	ObservedOutcome                string               `json:"observed_outcome"`
+	ExpectedClassification         string               `json:"expected_classification"`
+	DiagnosticCompleted            bool                 `json:"diagnostic_completed"`
+	DiagnosticCompletion           json.RawMessage      `json:"diagnostic_completion"`
+	DiagnosticValidation           DiagnosticValidation `json:"diagnostic_validation"`
+	ScenarioManifestSHA256         string               `json:"scenario_manifest_sha256"`
+	ScenarioManifest               json.RawMessage      `json:"scenario_manifest"`
+	SourceIDs                      []string             `json:"source_ids"`
+	EvidenceIDs                    []string             `json:"evidence_ids"`
+	PromptEvidenceIDs              []string             `json:"prompt_evidence_ids"`
+	GraphNodeIDs                   []string             `json:"graph_node_ids"`
+	GraphEdgeIDs                   []string             `json:"graph_edge_ids"`
+	RawVerifierOutcomes            []RawVerifierOutcome `json:"raw_verifier_outcomes"`
+	EventSequence                  []EventRecord        `json:"event_sequence"`
+	JournalHeadHash                string               `json:"journal_head_hash"`
+	JournalEventCount              int                  `json:"journal_event_count"`
+}
+
+// RejectedCase records a scenario case that failed independent diagnostic
+// validation. Rejected cases are never emitted into dataset splits; they stay
+// in the manifest rejection list with the exact failure reason.
+type RejectedCase struct {
+	CaseID                         string               `json:"case_id"`
+	ScenarioID                     string               `json:"scenario_id"`
+	ExpectedOutcome                string               `json:"expected_outcome,omitempty"`
+	ExpectedOutcomeContractVersion string               `json:"expected_outcome_contract_version,omitempty"`
+	ExpectedOutcomeSource          string               `json:"expected_outcome_source,omitempty"`
+	ObservedOutcome                string               `json:"observed_outcome,omitempty"`
+	ExpectedClassification         string               `json:"expected_classification,omitempty"`
+	ExpectedDecision               string               `json:"expected_decision,omitempty"`
+	DiagnosticCompleted            bool                 `json:"diagnostic_completed"`
+	DiagnosticCompletion           json.RawMessage      `json:"diagnostic_completion,omitempty"`
+	DiagnosticValidation           DiagnosticValidation `json:"diagnostic_validation"`
+	RejectionReason                string               `json:"rejection_reason"`
 }
 
 // SplitStrategy documents deterministic leakage-safe splitting.
@@ -228,20 +286,28 @@ type ManifestCase struct {
 
 // Manifest is the dataset manifest written to manifest.json.
 type Manifest struct {
-	SchemaVersion      string            `json:"schema_version"`
-	DatasetName        string            `json:"dataset_name"`
-	DatasetVersion     string            `json:"dataset_version"`
-	GeneratorVersion   string            `json:"generator_version"`
-	GroundTruthVersion string            `json:"ground_truth_version"`
-	GeneratedAt        string            `json:"generated_at"`
-	RowCount           int               `json:"row_count"`
-	SplitCounts        map[string]int    `json:"split_counts"`
-	SplitStrategy      SplitStrategy     `json:"split_strategy"`
-	SealedSplits       []string          `json:"sealed_splits"`
-	Files              map[string]string `json:"files"`
-	Cases              []ManifestCase    `json:"cases"`
-	SkippedCases       []string          `json:"skipped_cases,omitempty"`
-	KnownLimitations   []string          `json:"known_limitations"`
+	SchemaVersion              string            `json:"schema_version"`
+	DatasetName                string            `json:"dataset_name"`
+	DatasetVersion             string            `json:"dataset_version"`
+	GeneratorVersion           string            `json:"generator_version"`
+	GroundTruthVersion         string            `json:"ground_truth_version"`
+	DiagnosticContractVersion  string            `json:"diagnostic_contract_version"`
+	GeneratedAt                string            `json:"generated_at"`
+	RowCount                   int               `json:"row_count"`
+	RejectedCount              int               `json:"rejected_count"`
+	SplitCounts                map[string]int    `json:"split_counts"`
+	FamilyCounts               map[string]int    `json:"family_counts"`
+	ClassificationCounts       map[string]int    `json:"classification_counts"`
+	ExpectedOutcomeCounts      map[string]int    `json:"expected_outcome_counts"`
+	ObservedOutcomeCounts      map[string]int    `json:"observed_outcome_counts"`
+	DiagnosticValidationCounts map[string]int    `json:"diagnostic_validation_counts"`
+	SplitStrategy              SplitStrategy     `json:"split_strategy"`
+	SealedSplits               []string          `json:"sealed_splits"`
+	SealedTestCases            []string          `json:"sealed_test_cases"`
+	Files                      map[string]string `json:"files"`
+	Cases                      []ManifestCase    `json:"cases"`
+	RejectedCases              []RejectedCase    `json:"rejected_cases"`
+	KnownLimitations           []string          `json:"known_limitations"`
 }
 
 // GenerateOptions configures deterministic dataset generation.
@@ -272,13 +338,22 @@ type LeakageAudit struct {
 
 // ValidationReport summarizes dataset validation.
 type ValidationReport struct {
-	Valid                bool           `json:"valid"`
-	RowCount             int            `json:"row_count"`
-	SplitCounts          map[string]int `json:"split_counts"`
-	FamilyCounts         map[string]int `json:"family_counts"`
-	ClassificationCounts map[string]int `json:"classification_counts"`
-	LeakageAudit         LeakageAudit   `json:"leakage_audit"`
-	Issues               []string       `json:"issues,omitempty"`
+	Valid                      bool              `json:"valid"`
+	RowCount                   int               `json:"row_count"`
+	RejectedCount              int               `json:"rejected_count"`
+	DiagnosticContractVersion  string            `json:"diagnostic_contract_version"`
+	SplitCounts                map[string]int    `json:"split_counts"`
+	FamilyCounts               map[string]int    `json:"family_counts"`
+	ClassificationCounts       map[string]int    `json:"classification_counts"`
+	ExpectedOutcomeCounts      map[string]int    `json:"expected_outcome_counts"`
+	ObservedOutcomeCounts      map[string]int    `json:"observed_outcome_counts"`
+	DiagnosticValidationCounts map[string]int    `json:"diagnostic_validation_counts"`
+	DuplicateChecks            int               `json:"duplicate_checks"`
+	EvidenceRefChecks          int               `json:"evidence_ref_checks"`
+	EvidenceRefFailures        int               `json:"evidence_ref_failures"`
+	FileHashes                 map[string]string `json:"file_hashes"`
+	LeakageAudit               LeakageAudit      `json:"leakage_audit"`
+	Issues                     []string          `json:"issues,omitempty"`
 }
 
 // Keep scenario import referenced for schema helpers that unmarshal manifests.

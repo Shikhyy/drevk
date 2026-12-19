@@ -69,7 +69,7 @@ Exit: another developer can install and run one supported scenario using docs.
 Deliver: GitHub repository, model card, Hugging Face artifact, Kaggle notebook, benchmark release and demo.
 Exit: licences, reproducibility, security review and release checklist complete.
 
-Status (December 2026): M0–M3 are implemented locally (simulator, scenarios, dataset generator/validator with 17 rows, sealed test split, `drevk dataset generate|validate`). M4 (Adaption experiment) is not yet run.
+Status (December 2026): M0–M3 are implemented locally (simulator, scenarios S1–S5, dataset generator/validator with 24 accepted rows and 7 valid adverse diagnostics, frozen 2-row sealed test split, `drevk dataset generate|validate`). M4 has 2 completed Adaption runs (seed generation and train adaptation, 9/70 credits); no AutoScientist training run has completed yet.
 
 ## Scope rule
 

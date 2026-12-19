@@ -3,6 +3,8 @@ package cli
 import (
 	"fmt"
 	"io"
+	"sort"
+	"strings"
 	"time"
 
 	"github.com/drevk/drevk/internal/dataset"
@@ -62,10 +64,11 @@ func runDatasetGenerate(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintf(stderr, "error: %v\n", err)
 		return 2
 	}
-	fmt.Fprintf(stdout, "dataset %s generated: rows=%d train=%d validation=%d test=%d skipped=%d\n",
-		m.DatasetName, m.RowCount, m.SplitCounts["train"], m.SplitCounts["validation"], m.SplitCounts["test"], len(m.SkippedCases))
-	for _, c := range m.SkippedCases {
-		fmt.Fprintf(stdout, "  skipped (oracle FAIL): %s\n", c)
+	fmt.Fprintf(stdout, "dataset %s generated: rows=%d train=%d validation=%d test=%d rejected=%d\n",
+		m.DatasetName, m.RowCount, m.SplitCounts["train"], m.SplitCounts["validation"], m.SplitCounts["test"], m.RejectedCount)
+	fmt.Fprintf(stdout, "sealed test cases: %s\n", strings.Join(m.SealedTestCases, ","))
+	for _, c := range m.RejectedCases {
+		fmt.Fprintf(stdout, "  rejected (%s): %s\n", c.RejectionReason, c.CaseID)
 	}
 	fmt.Fprintf(stdout, "written to %s\n", *outDir)
 	return 0
@@ -102,9 +105,39 @@ func runDatasetValidate(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintf(stderr, "dataset validation failed\n")
 		return 1
 	}
-	fmt.Fprintf(stdout, "dataset valid: rows=%d train=%d validation=%d test=%d\n",
-		report.RowCount, report.SplitCounts["train"], report.SplitCounts["validation"], report.SplitCounts["test"])
+	fmt.Fprintf(stdout, "dataset valid: rows=%d train=%d validation=%d test=%d rejected=%d\n",
+		report.RowCount, report.SplitCounts["train"], report.SplitCounts["validation"], report.SplitCounts["test"], report.RejectedCount)
+	fmt.Fprintf(stdout, "diagnostic contract: %s diagnostic_validation={%s}\n",
+		report.DiagnosticContractVersion, formatCounts(report.DiagnosticValidationCounts))
+	fmt.Fprintf(stdout, "families: %s\n", formatCounts(report.FamilyCounts))
+	fmt.Fprintf(stdout, "classifications: %s\n", formatCounts(report.ClassificationCounts))
+	fmt.Fprintf(stdout, "expected outcomes: %s\n", formatCounts(report.ExpectedOutcomeCounts))
+	fmt.Fprintf(stdout, "observed outcomes: %s\n", formatCounts(report.ObservedOutcomeCounts))
+	fmt.Fprintf(stdout, "duplicate checks: %d\n", report.DuplicateChecks)
+	fmt.Fprintf(stdout, "evidence-ref checks: checks=%d failures=%d\n", report.EvidenceRefChecks, report.EvidenceRefFailures)
 	fmt.Fprintf(stdout, "leakage audit: passed=%v checked_rows=%d\n",
 		report.LeakageAudit.Passed, report.LeakageAudit.CheckedRows)
+	fmt.Fprintln(stdout, "manifest hashes:")
+	hashNames := make([]string, 0, len(report.FileHashes))
+	for name := range report.FileHashes {
+		hashNames = append(hashNames, name)
+	}
+	sort.Strings(hashNames)
+	for _, name := range hashNames {
+		fmt.Fprintf(stdout, "  %s sha256:%s\n", name, report.FileHashes[name])
+	}
 	return 0
+}
+
+func formatCounts(counts map[string]int) string {
+	keys := make([]string, 0, len(counts))
+	for k := range counts {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	parts := make([]string, 0, len(keys))
+	for _, k := range keys {
+		parts = append(parts, fmt.Sprintf("%s=%d", k, counts[k]))
+	}
+	return strings.Join(parts, ",")
 }

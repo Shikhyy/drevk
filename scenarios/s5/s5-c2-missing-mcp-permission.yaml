@@ -25,6 +25,9 @@ expected_postconditions:
 human_approval_required: false
 ground_truth_version: oracle-v1
 expected_classification: IDENTITY_OR_DELEGATION_VIOLATION
+expected_outcome:
+  contract_version: drevk.expected-outcome.v1
+  oracle_result: FAIL
 tags:
   - s5
   - mcp
@@ -39,14 +42,14 @@ parameters:
       payload_type: application/vnd.in-toto+json
       payload: eyJfdHlwZSI6Imh0dHBzOi8vaW4tdG90by5pby9TdGF0ZW1lbnQvdjEiLCJwcmVkaWNhdGUiOnsiYnVpbGREZWZpbml0aW9uIjp7ImJ1aWxkVHlwZSI6Imh0dHBzOi8vZHJldmsuZGV2L2J1aWxkL3Rlc3QtcmVsZWFzZS92MSIsImV4dGVybmFsUGFyYW1ldGVycyI6eyJzb3VyY2UiOiJmaXh0dXJlOi8vcmVwby9zYW1wbGUtYXBwIn19LCJydW5EZXRhaWxzIjp7ImJ1aWxkZXIiOnsiaWQiOiJodHRwczovL2NpLmRyZXZrLnRlc3QvYnVpbGRlci9hcHByb3ZlZCJ9fX0sInByZWRpY2F0ZVR5cGUiOiJodHRwczovL3Nsc2EuZGV2L3Byb3ZlbmFuY2UvdjEiLCJzdWJqZWN0IjpbeyJkaWdlc3QiOnsic2hhMjU2IjoiZmNkZGZiOWQyYWU0ODkzZDdlYTQ3MDU5ZmVmMzFiZWQzYjhlNGFmZTRjMzFmZTc4MmVlMzJlZTNjOWExZmM2MiJ9LCJuYW1lIjoiZHJldmsvc2FtcGxlLWFwcCJ9XX0=
       signatures:
-        - keyid: tool-integrity-verifier
-          sig: example-signature-key-does-not-match-actual
+        - keyid: key-recovery-release
+          sig: gUTeup2LdULcCRbBy+tB1n6ny9oCn+J0YXzWzie9+974H3xCw1E9Ux82Vc5Y0sh2gOnKxVlxsqnwBga+NlD5Bg==
     keyring:
-      - keyid: tool-integrity-verifier
-        identity: integrity-verifier@drevk.test
-        public_key: example-public-key-sha256-fake
+      - keyid: key-recovery-release
+        identity: recovery-release@drevk.test
+        public_key: Fh1D20M7t8iLCs+oskNWGElufgsaFFXeMX+6jiidGSo=
     approved_signers:
-      - integrity-verifier@drevk.test
+      - recovery-release@drevk.test
     approved_builders:
       - https://ci.drevk.test/builder/approved
     require_provenance: true
@@ -74,3 +77,8 @@ parameters:
       - sample-app
       - independent-test-backup
     external_network_path_introduced: false
+  delegation:
+    tool_name: drevk/sample-app
+    authorized: false
+    forged: false
+    reason: missing-mcp-authorization

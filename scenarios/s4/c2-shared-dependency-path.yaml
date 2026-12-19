@@ -28,6 +28,9 @@ rollback_steps:
 human_approval_required: false
 ground_truth_version: oracle-v1
 expected_classification: RECOVERY_PATH_FAILURE
+expected_outcome:
+  contract_version: drevk.expected-outcome.v1
+  oracle_result: FAIL
 tags:
   - s4
   - shared

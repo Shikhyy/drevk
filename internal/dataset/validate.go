@@ -12,6 +12,7 @@ import (
 	"strings"
 
 	"github.com/drevk/drevk/internal/canonical"
+	"github.com/drevk/drevk/internal/oracle"
 	"github.com/drevk/drevk/internal/scenario"
 	"github.com/santhosh-tekuri/jsonschema/v6"
 )
@@ -39,6 +40,7 @@ type validator struct {
 	templateSplit map[string]map[string]bool
 	nearSplit     map[string]map[string]bool
 	envSplit      map[string]map[string]bool
+	familySplit   map[string]map[string]bool
 }
 
 func (v *validator) issue(format string, args ...any) {
@@ -70,8 +72,27 @@ func validateAgainstSchema(sch *jsonschema.Schema, raw []byte) error {
 	return sch.Validate(val)
 }
 
-// ValidateDir runs strict JSON, schema, reference, label, secret, provenance,
-// duplicate, leakage and split-collision checks over a generated dataset.
+func baselineSealedSet() map[string]bool {
+	out := map[string]bool{}
+	for _, id := range BaselineSealedTestCases {
+		out[id] = true
+	}
+	return out
+}
+
+func (v *validator) evidenceRefOK(ref string, evidenced map[string]bool, loc, context string) bool {
+	v.report.EvidenceRefChecks++
+	if ref == "" || !evidenced[ref] {
+		v.report.EvidenceRefFailures++
+		v.issue("[evidence-ref] %s: %s references missing evidence %q", loc, context, ref)
+		return false
+	}
+	return true
+}
+
+// ValidateDir runs strict JSON, schema, reference, label, diagnostic,
+// provenance, duplicate, leakage, manifest hash and split-isolation checks
+// over a generated dataset.
 func ValidateDir(opts ValidateOptions) (*ValidationReport, error) {
 	if strings.TrimSpace(opts.Dir) == "" {
 		return nil, errors.New("dataset: validation directory is required")
@@ -97,12 +118,18 @@ func ValidateDir(opts ValidateOptions) (*ValidationReport, error) {
 		templateSplit: map[string]map[string]bool{},
 		nearSplit:     map[string]map[string]bool{},
 		envSplit:      map[string]map[string]bool{},
+		familySplit:   map[string]map[string]bool{},
 		report: &ValidationReport{
-			SplitCounts:          map[string]int{},
-			FamilyCounts:         map[string]int{},
-			ClassificationCounts: map[string]int{},
+			SplitCounts:                map[string]int{},
+			FamilyCounts:               map[string]int{},
+			ClassificationCounts:       map[string]int{},
+			ExpectedOutcomeCounts:      map[string]int{},
+			ObservedOutcomeCounts:      map[string]int{},
+			DiagnosticValidationCounts: map[string]int{"valid": 0, "invalid": 0},
+			FileHashes:                 map[string]string{},
 		},
 	}
+	sealedSet := baselineSealedSet()
 
 	// Manifest.
 	manifestPath := filepath.Join(opts.Dir, "manifest.json")
@@ -110,15 +137,20 @@ func ValidateDir(opts ValidateOptions) (*ValidationReport, error) {
 	if err != nil {
 		return nil, fmt.Errorf("[manifest] read manifest: %w", err)
 	}
+	v.report.FileHashes["manifest.json"] = sha256HexBytes(manifestRaw)
 	var manifest Manifest
 	if err := json.Unmarshal(manifestRaw, &manifest); err != nil {
 		return nil, fmt.Errorf("[manifest] decode manifest: %w", err)
 	}
+	v.report.DiagnosticContractVersion = manifest.DiagnosticContractVersion
 	if manifest.SchemaVersion != DatasetManifestSchemaVersion {
 		v.issue("[manifest] schema_version=%q want %q", manifest.SchemaVersion, DatasetManifestSchemaVersion)
 	}
 	if manifest.DatasetName != DatasetName {
 		v.issue("[manifest] dataset_name=%q want %q", manifest.DatasetName, DatasetName)
+	}
+	if manifest.DiagnosticContractVersion != DiagnosticContractVersion {
+		v.issue("[manifest] diagnostic_contract_version=%q want %q", manifest.DiagnosticContractVersion, DiagnosticContractVersion)
 	}
 	sealedTest := false
 	for _, s := range manifest.SealedSplits {
@@ -127,7 +159,14 @@ func ValidateDir(opts ValidateOptions) (*ValidationReport, error) {
 		}
 	}
 	if !sealedTest {
-		v.issue("[manifest] test split must be sealed")
+		v.issue("[sealed-test] test split must be sealed")
+	}
+	wantSealed := append([]string(nil), BaselineSealedTestCases...)
+	gotSealed := append([]string(nil), manifest.SealedTestCases...)
+	sort.Strings(wantSealed)
+	sort.Strings(gotSealed)
+	if strings.Join(gotSealed, ",") != strings.Join(wantSealed, ",") {
+		v.issue("[sealed-test] manifest sealed_test_cases=%v want %v", manifest.SealedTestCases, BaselineSealedTestCases)
 	}
 
 	// File checksums.
@@ -140,12 +179,14 @@ func ValidateDir(opts ValidateOptions) (*ValidationReport, error) {
 			continue
 		}
 		fileBytes[name] = raw
+		got := sha256HexBytes(raw)
+		v.report.FileHashes[name] = got
 		want, ok := manifest.Files[name]
 		if !ok {
 			v.issue("[manifest] files map missing %s", name)
 			continue
 		}
-		if got := sha256HexBytes(raw); got != want {
+		if got != want {
 			v.issue("[manifest-hash] %s sha256=%s manifest=%s", name, got, want)
 		}
 	}
@@ -153,10 +194,22 @@ func ValidateDir(opts ValidateOptions) (*ValidationReport, error) {
 		v.issue("[manifest] data-card.md is missing or empty")
 	} else {
 		card := string(fileBytes["data-card.md"])
-		for _, heading := range []string{"## Source", "## Generation", "## Scenario coverage", "## Split", "## Privacy", "## Licences", "## Intended use", "## Known limitations"} {
+		for _, heading := range []string{"## Source", "## Generation", "## Scenario coverage", "## Split", "## Privacy", "## Redaction", "## Licences", "## Intended use", "## Known limitations"} {
+			if heading == "## Privacy and redaction" {
+				if !strings.Contains(card, heading) {
+					v.issue("[manifest] data-card.md missing section %q", heading)
+				}
+				continue
+			}
+			if heading == "## Privacy" || heading == "## Redaction" {
+				continue
+			}
 			if !strings.Contains(card, heading) {
 				v.issue("[manifest] data-card.md missing section %q", heading)
 			}
+		}
+		if !strings.Contains(card, "## Privacy and redaction") {
+			v.issue("[manifest] data-card.md missing section %q", "## Privacy and redaction")
 		}
 	}
 
@@ -191,9 +244,13 @@ func ValidateDir(opts ValidateOptions) (*ValidationReport, error) {
 	// Splits.
 	manifestCases := map[string]ManifestCase{}
 	for _, c := range manifest.Cases {
+		if _, dup := manifestCases[c.CaseID]; dup {
+			v.issue("[manifest] duplicate manifest case %q", c.CaseID)
+		}
 		manifestCases[c.CaseID] = c
 	}
 	recordsByCase := map[string]Record{}
+	usedGT := map[string]int{}
 	for _, split := range []string{"train", "validation", "test"} {
 		raw, ok := fileBytes[split+".jsonl"]
 		if !ok {
@@ -205,8 +262,20 @@ func ValidateDir(opts ValidateOptions) (*ValidationReport, error) {
 		}
 		for lineNo, line := range rows {
 			loc := fmt.Sprintf("%s.jsonl:%d", split, lineNo+1)
-			v.validateRow(loc, split, line, gtByRef, recordsByCase)
+			v.validateRow(loc, split, line, gtByRef, recordsByCase, usedGT, sealedSet)
 		}
+	}
+
+	// Sealed test split must be exactly the frozen baseline two cases.
+	testCases := []string{}
+	for caseID, split := range v.caseSplit {
+		if split == "test" {
+			testCases = append(testCases, caseID)
+		}
+	}
+	sort.Strings(testCases)
+	if strings.Join(testCases, ",") != strings.Join(wantSealed, ",") {
+		v.issue("[sealed-test] test split cases=%v want %v", testCases, wantSealed)
 	}
 
 	// Split collision checks.
@@ -229,10 +298,25 @@ func ValidateDir(opts ValidateOptions) (*ValidationReport, error) {
 			v.issue("[split-collision] near-duplicate scenario template key %q appears in splits %s [near-duplicate]", key, splitNames(splits))
 		}
 	}
+	for key, splits := range v.familySplit {
+		if len(splits) > 1 {
+			v.audit.SplitCollisions++
+			v.issue("[split-collision] scenario_family %q appears in multiple non-sealed splits %s", key, splitNames(splits))
+		}
+	}
 	v.audit.CheckedRows = v.report.RowCount
 	v.audit.Passed = v.audit.ExactDuplicatePrompts == 0 && v.audit.SplitCollisions == 0 && v.audit.NearDuplicateCollisions == 0 && v.audit.SecretHits == 0 && v.audit.LabelLeaks == 0
 	v.report.LeakageAudit = v.audit
 
+	// Ground truth coverage and counts.
+	if len(gtByRef) != v.report.RowCount {
+		v.issue("[ground-truth] ground truth entries=%d dataset rows=%d", len(gtByRef), v.report.RowCount)
+	}
+	for ref, gt := range gtByRef {
+		if usedGT[ref] == 0 {
+			v.issue("[ground-truth] unused ground truth entry %q (case %s)", ref, gt.CaseID)
+		}
+	}
 	if manifest.RowCount != v.report.RowCount {
 		v.issue("[manifest] row_count=%d actual=%d", manifest.RowCount, v.report.RowCount)
 	}
@@ -241,6 +325,22 @@ func ValidateDir(opts ValidateOptions) (*ValidationReport, error) {
 			v.issue("[manifest] split_counts[%s]=%d actual=%d", split, manifest.SplitCounts[split], v.report.SplitCounts[split])
 		}
 	}
+	if manifest.RejectedCount != len(manifest.RejectedCases) {
+		v.issue("[manifest] rejected_count=%d actual rejected_cases=%d", manifest.RejectedCount, len(manifest.RejectedCases))
+	}
+	v.report.RejectedCount = len(manifest.RejectedCases)
+
+	// Rejected cases: explicit rejection manifest, never accepted rows.
+	seenRejected := map[string]bool{}
+	for _, r := range manifest.RejectedCases {
+		v.validateRejectedCase(r, seenRejected, recordsByCase, manifestCases)
+	}
+	compareCountMap(v, "family_counts", manifest.FamilyCounts, v.report.FamilyCounts)
+	compareCountMap(v, "classification_counts", manifest.ClassificationCounts, v.report.ClassificationCounts)
+	compareCountMap(v, "expected_outcome_counts", manifest.ExpectedOutcomeCounts, v.report.ExpectedOutcomeCounts)
+	compareCountMap(v, "observed_outcome_counts", manifest.ObservedOutcomeCounts, v.report.ObservedOutcomeCounts)
+	compareCountMap(v, "diagnostic_validation_counts", manifest.DiagnosticValidationCounts, v.report.DiagnosticValidationCounts)
+
 	for caseID, rec := range recordsByCase {
 		mc, ok := manifestCases[caseID]
 		if !ok {
@@ -269,6 +369,26 @@ func ValidateDir(opts ValidateOptions) (*ValidationReport, error) {
 		return v.report, &ValidationError{Issues: append([]string(nil), v.issues...)}
 	}
 	return v.report, nil
+}
+
+func compareCountMap(v *validator, name string, manifest, actual map[string]int) {
+	keys := map[string]bool{}
+	for k := range manifest {
+		keys[k] = true
+	}
+	for k := range actual {
+		keys[k] = true
+	}
+	sorted := make([]string, 0, len(keys))
+	for k := range keys {
+		sorted = append(sorted, k)
+	}
+	sort.Strings(sorted)
+	for _, k := range sorted {
+		if manifest[k] != actual[k] {
+			v.issue("[manifest] %s[%s]=%d actual=%d", name, k, manifest[k], actual[k])
+		}
+	}
 }
 
 func splitLines(raw []byte) []string {
@@ -303,11 +423,17 @@ func (v *validator) validateGroundTruth(gt GroundTruthEntry, seen map[string]Gro
 	if _, dup := seen[gt.GroundTruthRef]; dup {
 		v.issue("[ground-truth] duplicate ground_truth_ref %q", gt.GroundTruthRef)
 	}
-	if gt.CaseID == "" || gt.ScenarioID == "" || gt.ScenarioFamily == "" || gt.ScenarioTemplate == "" || gt.EnvironmentID == "" {
+	if gt.CaseID == "" || gt.ScenarioID == "" || gt.ScenarioFamily == "" || gt.ScenarioTemplate == "" || gt.EnvironmentID == "" || gt.Split == "" {
 		v.issue("[ground-truth] %s missing required metadata", gt.GroundTruthRef)
+	}
+	if gt.ScenarioFamily != gt.ScenarioID {
+		v.issue("[ground-truth] %s scenario_family=%q differs from scenario_id=%q", gt.GroundTruthRef, gt.ScenarioFamily, gt.ScenarioID)
 	}
 	if !allowedClassificationSet[gt.Classification] {
 		v.issue("[ground-truth] %s unsupported classification %q", gt.GroundTruthRef, gt.Classification)
+	}
+	if !allowedClassificationSet[gt.ExpectedClassification] {
+		v.issue("[ground-truth] %s unsupported expected_classification %q", gt.GroundTruthRef, gt.ExpectedClassification)
 	}
 	if gt.ExpectedDecision == "" {
 		v.issue("[ground-truth] %s missing expected_decision", gt.GroundTruthRef)
@@ -315,16 +441,35 @@ func (v *validator) validateGroundTruth(gt GroundTruthEntry, seen map[string]Gro
 	if gt.GroundTruthVersion != GroundTruthVersion {
 		v.issue("[ground-truth] %s ground_truth_version=%q", gt.GroundTruthRef, gt.GroundTruthVersion)
 	}
-	if gt.OracleResult.Result != "PASS" && gt.OracleResult.Result != "NEEDS_HUMAN_REVIEW" {
-		v.issue("[ground-truth] %s oracle result %q is not trainable", gt.GroundTruthRef, gt.OracleResult.Result)
+	if gt.DiagnosticContractVersion != DiagnosticContractVersion {
+		v.issue("[ground-truth] %s diagnostic_contract_version=%q want %q", gt.GroundTruthRef, gt.DiagnosticContractVersion, DiagnosticContractVersion)
+	}
+	if strings.TrimSpace(gt.ExpectedOutcome) == "" || strings.TrimSpace(gt.ExpectedOutcomeContractVersion) == "" || strings.TrimSpace(gt.ExpectedOutcomeSource) == "" {
+		v.issue("[ground-truth] %s missing versioned expected_outcome contract fields", gt.GroundTruthRef)
+	}
+	if strings.TrimSpace(gt.ObservedOutcome) == "" {
+		v.issue("[ground-truth] %s missing observed_outcome", gt.GroundTruthRef)
+	}
+	if gt.ObservedOutcome != gt.OracleResult.Result {
+		v.issue("[ground-truth] %s observed_outcome=%q differs from oracle_result=%q", gt.GroundTruthRef, gt.ObservedOutcome, gt.OracleResult.Result)
+	}
+	if err := outcomeMatchesDeclared(gt.ExpectedOutcome, gt.ObservedOutcome, gt.ExpectedOutcomeContractVersion, gt.ExpectedOutcomeSource); err != nil {
+		v.issue("[ground-truth] %s %v", gt.GroundTruthRef, err)
 	}
 	if len(gt.OracleResult.Assertions) == 0 {
 		v.issue("[ground-truth] %s oracle has no assertions", gt.GroundTruthRef)
 	}
-	for _, a := range gt.OracleResult.Assertions {
-		if !a.Passed {
-			v.issue("[ground-truth] %s oracle assertion %q failed", gt.GroundTruthRef, a.ID)
-		}
+	if err := outcomeConsistencyError(gt.OracleResult); err != nil {
+		v.issue("[ground-truth] %s oracle consistency: %v", gt.GroundTruthRef, err)
+	}
+	if !gt.DiagnosticCompleted {
+		v.issue("[ground-truth] %s diagnostic_completed must be true for accepted records", gt.GroundTruthRef)
+	}
+	if len(bytes.TrimSpace(gt.DiagnosticCompletion)) == 0 || nullCompletion(gt.DiagnosticCompletion) {
+		v.issue("[ground-truth] %s diagnostic_completion is empty", gt.GroundTruthRef)
+	}
+	if err := diagnosticValidationStructurallyValid(gt.DiagnosticValidation); err != nil {
+		v.issue("[ground-truth] %s stored diagnostic_validation invalid: %v", gt.GroundTruthRef, err)
 	}
 	if len(gt.ScenarioManifest) == 0 {
 		v.issue("[ground-truth] %s missing scenario_manifest", gt.GroundTruthRef)
@@ -339,6 +484,13 @@ func (v *validator) validateGroundTruth(gt GroundTruthEntry, seen map[string]Gro
 			}
 			if !canonical.ValidSHA256(gt.ScenarioManifestSHA256) {
 				v.issue("[ground-truth] %s malformed scenario_manifest_sha256", gt.GroundTruthRef)
+			}
+			if manifest.CaseID != gt.CaseID || manifest.ScenarioID != gt.ScenarioID || manifest.ExpectedDecision != gt.ExpectedDecision || manifest.ExpectedClassification != gt.ExpectedClassification {
+				v.issue("[ground-truth] %s embedded scenario manifest does not match ground truth metadata", gt.GroundTruthRef)
+			}
+			expected, version, source := ContractForCase(manifest)
+			if expected != gt.ExpectedOutcome || version != gt.ExpectedOutcomeContractVersion || source != gt.ExpectedOutcomeSource {
+				v.issue("[ground-truth] %s expected_outcome declaration disagrees with embedded scenario manifest (want %q/%q/%q)", gt.GroundTruthRef, expected, version, source)
 			}
 			if manifest.Parameters.Artifact != nil && len(gt.RawVerifierOutcomes) == 0 {
 				v.issue("[ground-truth] %s artifact case missing raw_verifier_outcomes", gt.GroundTruthRef)
@@ -359,12 +511,88 @@ func (v *validator) validateGroundTruth(gt GroundTruthEntry, seen map[string]Gro
 	if !canonical.ValidSHA256(gt.JournalHeadHash) {
 		v.issue("[ground-truth] %s invalid journal_head_hash", gt.GroundTruthRef)
 	}
-	if gt.EventSequence[0].SequenceNumber != 1 {
+	if len(gt.EventSequence) > 0 && gt.EventSequence[0].SequenceNumber != 1 {
 		v.issue("[ground-truth] %s event sequence does not start at 1", gt.GroundTruthRef)
+	}
+	if len(gt.EventSequence) != gt.JournalEventCount || gt.JournalEventCount <= 0 {
+		v.issue("[ground-truth] %s journal_event_count=%d event_sequence=%d", gt.GroundTruthRef, gt.JournalEventCount, len(gt.EventSequence))
+	}
+	if gt.OracleResult.Result == oracle.Unknown {
+		v.issue("[ground-truth] %s oracle result UNKNOWN is not trainable", gt.GroundTruthRef)
 	}
 }
 
-func (v *validator) validateRow(loc, split, line string, gtByRef map[string]GroundTruthEntry, recordsByCase map[string]Record) {
+func (v *validator) validateRejectedCase(r RejectedCase, seen map[string]bool, recordsByCase map[string]Record, manifestCases map[string]ManifestCase) {
+	loc := "[rejected] " + r.CaseID
+	if strings.TrimSpace(r.CaseID) == "" || strings.TrimSpace(r.ScenarioID) == "" {
+		v.issue("%s missing case_id or scenario_id", loc)
+	}
+	if seen[r.CaseID] {
+		v.issue("%s duplicate rejected case_id", loc)
+	}
+	seen[r.CaseID] = true
+	if _, ok := recordsByCase[r.CaseID]; ok {
+		v.issue("%s rejected case is also present in dataset rows", loc)
+	}
+	if _, ok := manifestCases[r.CaseID]; ok {
+		v.issue("%s rejected case is also present in manifest cases", loc)
+	}
+	if strings.TrimSpace(r.RejectionReason) == "" {
+		v.issue("%s missing rejection_reason", loc)
+	}
+	if strings.TrimSpace(r.DiagnosticValidation.FailureReason) == "" {
+		v.issue("%s rejected case missing diagnostic_validation.failure_reason", loc)
+	}
+	if strings.TrimSpace(r.RejectionReason) != strings.TrimSpace(r.DiagnosticValidation.FailureReason) {
+		v.issue("%s rejection_reason does not match diagnostic_validation.failure_reason", loc)
+	}
+	if len(r.DiagnosticValidation.Checks) != len(requiredDiagnosticCheckIDs) {
+		v.issue("%s diagnostic_validation has %d checks want %d", loc, len(r.DiagnosticValidation.Checks), len(requiredDiagnosticCheckIDs))
+	}
+	byID := diagnosticChecksByID(r.DiagnosticValidation)
+	if len(byID) != len(r.DiagnosticValidation.Checks) {
+		v.issue("%s diagnostic_validation contains duplicate check IDs", loc)
+	}
+	failed := 0
+	for _, id := range requiredDiagnosticCheckIDs {
+		c, ok := byID[id]
+		if !ok {
+			v.issue("%s diagnostic_validation missing check %q", loc, id)
+			continue
+		}
+		if c.Detail == "" {
+			v.issue("%s diagnostic_validation check %q has empty detail", loc, id)
+		}
+		if !c.Passed {
+			failed++
+		}
+	}
+	if failed == 0 {
+		v.issue("%s rejected case diagnostic_validation records no failed check", loc)
+	}
+	if r.DiagnosticValidation.Valid {
+		v.issue("%s rejected case diagnostic_validation.valid=true", loc)
+	}
+	if r.DiagnosticCompleted && nullCompletion(r.DiagnosticCompletion) {
+		v.issue("%s diagnostic_completed=true but diagnostic_completion is empty", loc)
+	}
+	if strings.TrimSpace(r.ExpectedOutcome) == "" || strings.TrimSpace(r.ExpectedOutcomeContractVersion) == "" || strings.TrimSpace(r.ExpectedOutcomeSource) == "" || strings.TrimSpace(r.ObservedOutcome) == "" {
+		v.issue("%s missing expected/observed outcome metadata", loc)
+	}
+	if r.ExpectedClassification != "" && !allowedClassificationSet[r.ExpectedClassification] {
+		v.issue("%s unsupported expected_classification %q", loc, r.ExpectedClassification)
+	}
+	if r.ExpectedDecision == "" {
+		v.issue("%s missing expected_decision", loc)
+	}
+	if r.DiagnosticValidation.Valid {
+		v.report.DiagnosticValidationCounts["valid"]++
+	} else {
+		v.report.DiagnosticValidationCounts["invalid"]++
+	}
+}
+
+func (v *validator) validateRow(loc, split, line string, gtByRef map[string]GroundTruthEntry, recordsByCase map[string]Record, usedGT map[string]int, sealedSet map[string]bool) {
 	v.report.RowCount++
 	v.report.SplitCounts[split]++
 	rawLine := []byte(line)
@@ -386,6 +614,7 @@ func (v *validator) validateRow(loc, split, line string, gtByRef map[string]Grou
 		v.issue("[record] %s: missing required metadata", loc)
 		return
 	}
+	v.report.DuplicateChecks += 2
 	if _, dup := v.seenCaseIDs[rec.CaseID]; dup {
 		v.issue("[duplicate] %s: duplicate case_id %q", loc, rec.CaseID)
 	}
@@ -394,9 +623,6 @@ func (v *validator) validateRow(loc, split, line string, gtByRef map[string]Grou
 		v.issue("[duplicate] %s: case_id %q previously seen (same prompt=%v)", loc, rec.CaseID, existing.Prompt == rec.Prompt)
 	} else {
 		recordsByCase[rec.CaseID] = rec
-	}
-	if v.caseSplit == nil {
-		v.caseSplit = map[string]string{}
 	}
 	v.caseSplit[rec.CaseID] = split
 	promptHash := sha256HexBytes([]byte(rec.Prompt))
@@ -410,7 +636,19 @@ func (v *validator) validateRow(loc, split, line string, gtByRef map[string]Grou
 	v.markSplit(v.nearSplit, NearDuplicateTemplateKey(rec.ScenarioTemplate), split)
 	v.markSplit(v.envSplit, rec.EnvironmentID, split)
 
-	// Prompt parsing and leakage/secret scans.
+	// Sealed test split invariants and family isolation.
+	if sealedSet[rec.CaseID] {
+		if split != "test" {
+			v.issue("[sealed-test] %s: frozen baseline sealed case %q must remain in test", loc, rec.CaseID)
+		}
+	} else {
+		if split == "test" {
+			v.issue("[sealed-test] %s: case %q is not in the frozen baseline sealed test set", loc, rec.CaseID)
+		}
+		v.markSplit(v.familySplit, rec.ScenarioFamily, split)
+	}
+
+	// Prompt leakage/secret scans.
 	if ContainsSecretPattern(rec.Prompt) || ContainsSecretPattern(rec.Completion) {
 		v.audit.SecretHits++
 		v.issue("[secret] %s: credential/secret pattern detected", loc)
@@ -482,6 +720,7 @@ func (v *validator) validateRow(loc, split, line string, gtByRef map[string]Grou
 	}
 	if len(promptIDs) == 0 {
 		v.issue("[evidence-ref] %s: prompt has no evidence items", loc)
+		v.report.EvidenceRefFailures++
 	}
 	nodeSet := graphNodeSet(pkg.GraphSlice)
 	edgeSet := graphEdgeSet(pkg.GraphSlice)
@@ -495,9 +734,7 @@ func (v *validator) validateRow(loc, split, line string, gtByRef map[string]Grou
 		}
 		seenNodes[n.ID] = true
 		for _, ref := range n.EvidenceRefs {
-			if !evidenceSet[ref] {
-				v.issue("[evidence-ref] %s: graph node %q references missing evidence %q", loc, n.ID, ref)
-			}
+			v.evidenceRefOK(ref, evidenceSet, loc, fmt.Sprintf("graph node %q", n.ID))
 		}
 	}
 	seenEdges := map[string]bool{}
@@ -510,9 +747,7 @@ func (v *validator) validateRow(loc, split, line string, gtByRef map[string]Grou
 			v.issue("[graph-node] %s: graph edge %q references missing node", loc, e.EdgeID)
 		}
 		for _, ref := range e.EvidenceRefs {
-			if !evidenceSet[ref] {
-				v.issue("[evidence-ref] %s: graph edge %q references missing evidence %q", loc, e.EdgeID, ref)
-			}
+			v.evidenceRefOK(ref, evidenceSet, loc, fmt.Sprintf("graph edge %q", e.EdgeID))
 		}
 	}
 
@@ -540,11 +775,10 @@ func (v *validator) validateRow(loc, split, line string, gtByRef map[string]Grou
 	}
 	if len(plan.EvidenceRefs) == 0 {
 		v.issue("[evidence-ref] %s: plan has no evidence_refs", loc)
+		v.report.EvidenceRefFailures++
 	}
 	for _, ref := range plan.EvidenceRefs {
-		if !evidenceSet[ref] {
-			v.issue("[evidence-ref] %s: plan references missing evidence %q", loc, ref)
-		}
+		v.evidenceRefOK(ref, evidenceSet, loc, "plan")
 	}
 	if len(plan.AffectedAssets) == 0 {
 		v.issue("[graph-node] %s: plan has no affected_assets", loc)
@@ -579,18 +813,17 @@ func (v *validator) validateRow(loc, split, line string, gtByRef map[string]Grou
 			v.issue("[graph-node] %s: test target %q missing from graph_slice", loc, t.TargetID)
 		}
 		for _, ref := range t.EvidenceRefs {
-			if !evidenceSet[ref] {
-				v.issue("[evidence-ref] %s: test action %q references missing evidence %q", loc, t.Action, ref)
-			}
+			v.evidenceRefOK(ref, evidenceSet, loc, fmt.Sprintf("test action %q", t.Action))
 		}
 	}
 
-	// Ground-truth cross-checks.
+	// Ground-truth cross-checks and independent diagnostic re-evaluation.
 	gt, ok := gtByRef[rec.GroundTruthRef]
 	if !ok {
 		v.issue("[ground-truth] %s: unknown ground_truth_ref %q", loc, rec.GroundTruthRef)
 		return
 	}
+	usedGT[rec.GroundTruthRef]++
 	if gt.CaseID != rec.CaseID || gt.ScenarioFamily != rec.ScenarioFamily || gt.ScenarioTemplate != rec.ScenarioTemplate || gt.EnvironmentID != rec.EnvironmentID || gt.Split != split {
 		v.issue("[ground-truth] %s: record metadata does not match ground truth entry", loc)
 	}
@@ -603,7 +836,7 @@ func (v *validator) validateRow(loc, split, line string, gtByRef map[string]Grou
 	if gt.HumanApprovalRequired != plan.HumanApprovalRequired {
 		v.issue("[label-vs-oracle] %s: human_approval_required=%v oracle=%v", loc, plan.HumanApprovalRequired, gt.HumanApprovalRequired)
 	}
-	if gt.OracleResult.Result == "NEEDS_HUMAN_REVIEW" && !plan.HumanApprovalRequired {
+	if gt.OracleResult.Result == oracle.NeedsHumanReview && !plan.HumanApprovalRequired {
 		v.issue("[label-vs-oracle] %s: oracle requires human review but plan does not", loc)
 	}
 	if gt.ExpectedDecision != "" && strings.Contains(rec.Prompt, gt.ExpectedDecision) {
@@ -618,6 +851,53 @@ func (v *validator) validateRow(loc, split, line string, gtByRef map[string]Grou
 		v.audit.LabelLeaks++
 		v.issue("[leakage] %s: prompt contains scenario_template", loc)
 	}
+	if !bytes.Equal(bytes.TrimSpace(gt.DiagnosticCompletion), bytes.TrimSpace([]byte(rec.Completion))) {
+		v.issue("[ground-truth] %s: diagnostic_completion does not match record completion", loc)
+	}
+
+	var caseManifest scenario.Manifest
+	if err := json.Unmarshal(gt.ScenarioManifest, &caseManifest); err != nil {
+		v.issue("[diagnostic] %s: decode embedded scenario manifest: %v", loc, err)
+	} else {
+		diagEvents := make([]DiagnosticEvent, 0, len(pkg.ObservedEvents))
+		for _, ev := range pkg.ObservedEvents {
+			diagEvents = append(diagEvents, DiagnosticEvent{EventType: ev.EventType, Payload: ev.Payload})
+		}
+		expectedOutcome, expectedVersion, expectedSource := ContractForCase(caseManifest)
+		diag := EvaluateDiagnostic(DiagnosticSubject{
+			Case:                           caseManifest,
+			Oracle:                         gt.OracleResult,
+			Plan:                           plan,
+			Prompt:                         pkg,
+			Completion:                     []byte(rec.Completion),
+			Events:                         diagEvents,
+			ExpectedOutcome:                expectedOutcome,
+			ExpectedOutcomeContractVersion: expectedVersion,
+			ExpectedOutcomeSource:          expectedSource,
+			ObservedOutcome:                gt.ObservedOutcome,
+			ExpectedClassification:         gt.ExpectedClassification,
+			ExpectedDecision:               caseManifest.ExpectedDecision,
+		})
+		if !diag.Valid {
+			v.issue("[diagnostic] %s: %s", loc, diag.FailureReason)
+		}
+		if !diagnosticValidationsEqual(gt.DiagnosticValidation, diag) {
+			v.issue("[diagnostic] %s: stored diagnostic_validation disagrees with independent re-evaluation", loc)
+		}
+	}
+	v.report.ExpectedOutcomeCounts[gt.ExpectedOutcome]++
+	v.report.ObservedOutcomeCounts[gt.ObservedOutcome]++
+	if gt.DiagnosticValidation.Valid {
+		v.report.DiagnosticValidationCounts["valid"]++
+	} else {
+		v.report.DiagnosticValidationCounts["invalid"]++
+	}
+}
+
+func diagnosticValidationsEqual(a, b DiagnosticValidation) bool {
+	ab, err1 := canonical.JSON(a)
+	bb, err2 := canonical.JSON(b)
+	return err1 == nil && err2 == nil && bytes.Equal(ab, bb)
 }
 
 func (v *validator) markSplit(m map[string]map[string]bool, key, split string) {

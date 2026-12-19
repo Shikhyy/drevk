@@ -15,7 +15,6 @@ import (
 	"time"
 
 	"github.com/drevk/drevk/internal/canonical"
-	"github.com/drevk/drevk/internal/oracle"
 	"github.com/drevk/drevk/internal/scenario"
 	"github.com/drevk/drevk/internal/simulator"
 )
@@ -45,14 +44,19 @@ type pendingRow struct {
 	completionBytes []byte
 }
 
-var datasetLimitations = []string{
-	"Dataset currently contains only the deterministic simulator scenario cases implemented in this repository; the illustrative 2,400-row target in docs/08-dataset-specification.md is not met. Current row count is 17 (13 train, 2 validation, 2 test).",
-	"4 of 21 scenario cases are excluded because their deterministic oracle result is FAIL (s4-c2-shared-dependency-path, s4-c3-data-integrity-mismatch, s4-c4-invalid-recovery-provenance, s4-c6-policy-network-timing-breach); they are recorded in manifest skipped_cases.",
-	"All events, artifacts, keys, network observations and recovery measurements are synthetic fixtures; no production infrastructure, customer data or external targets were used.",
-	"Runs used the in-process embedded deterministic lab; Docker Compose runtime isolation, the Cosign CLI and OPA were not exercised.",
-	"This dataset is not a substitute for independent human review of ambiguous or compound incidents.",
-	"The final test split is sealed: do not upload it to Adaption or use it for training, prompt tuning or model selection.",
-	"A final dataset licence has not been selected; see LICENSE-NOTE.md and datasets/SOURCES.md before redistribution.",
+func datasetLimitations(m *Manifest) []string {
+	totalCases := m.RowCount + m.RejectedCount
+	return []string{
+		fmt.Sprintf("Dataset currently contains only the deterministic simulator scenario cases implemented in this repository; the illustrative 2,400-row target in docs/08-dataset-specification.md is not met. Current row count is %d (%d train, %d validation, %d test) from %d scenario cases; %d rejected.", m.RowCount, m.SplitCounts["train"], m.SplitCounts["validation"], m.SplitCounts["test"], totalCases, m.RejectedCount),
+		"Adverse-outcome scenarios (S4 c2/c3/c4/c6 and S5 c1/c2/c3) are emitted as valid diagnostic records only when scenario metadata declares expected_outcome.oracle_result: FAIL under drevk.expected-outcome.v1, the observed oracle result is FAIL, and every independent diagnostic check passes. Cases failing validation stay in manifest.rejected_cases with their exact reason.",
+		"The S5 tool-delegation family uses the shared local recovery rehearsal plus a synthetic MCP delegation observation; it is not a production MCP gateway deployment. Its adverse cases derive IDENTITY_OR_DELEGATION_VIOLATION from failed tool-delegation-authorized evidence, not from recovery/artifact labels.",
+		"S4 classification reconciliation against scenario YAML, oracle events and evidence found no taxonomy mismatch requiring migration: s4-c2/c3/c6 derive RECOVERY_PATH_FAILURE, and s4-c4 derives ARTIFACT_SIGNATURE_FAILURE paired with the recovery-context decision reject-recovery-path. All 17 pre-M4 record payloads remain byte-identical; non-sealed S3/S4 cases were reassigned to family-pure splits, while the two sealed test rows remain byte-identical.",
+		"All events, artifacts, keys, network observations and recovery measurements are synthetic fixtures; no production infrastructure, customer data or external targets were used.",
+		"Runs used the in-process embedded deterministic lab; Docker Compose runtime isolation, the Cosign CLI and OPA were not exercised.",
+		"This dataset is not a substitute for independent human review of ambiguous or compound incidents.",
+		"The final test split is sealed and frozen to the baseline two cases (s1-c1-benign, s2-c4-missing-provenance): do not upload it to Adaption or use it for training, prompt tuning or model selection.",
+		"A final dataset licence has not been selected; see LICENSE-NOTE.md and datasets/SOURCES.md before redistribution.",
+	}
 }
 
 func manifestHashOf(c scenario.Manifest) (json.RawMessage, string, error) {
@@ -67,7 +71,15 @@ func manifestHashOf(c scenario.Manifest) (json.RawMessage, string, error) {
 	return json.RawMessage(b), hash, nil
 }
 
-func buildGroundTruth(run *simulator.RunResult, pkg PromptPackage, split, groupKey, template, envID, gtRef string, plan Plan, manifestRaw json.RawMessage, manifestHash string) GroundTruthEntry {
+func diagnosticEventsFromRun(run *simulator.RunResult) []DiagnosticEvent {
+	out := make([]DiagnosticEvent, 0, len(run.Events))
+	for _, ev := range run.Events {
+		out = append(out, DiagnosticEvent{EventType: ev.EventType, Payload: ev.Payload})
+	}
+	return out
+}
+
+func buildGroundTruth(run *simulator.RunResult, pkg PromptPackage, split, groupKey, template, envID, gtRef string, plan Plan, manifestRaw json.RawMessage, manifestHash string, expectedOutcome, expectedVersion, expectedSource string, completionRaw []byte, diag DiagnosticValidation) GroundTruthEntry {
 	var sourceIDs, evidenceIDs []string
 	var rawOutcomes = []RawVerifierOutcome{}
 	for _, ev := range run.Events {
@@ -118,31 +130,40 @@ func buildGroundTruth(run *simulator.RunResult, pkg PromptPackage, split, groupK
 		gtVersion = GroundTruthVersion
 	}
 	return GroundTruthEntry{
-		GroundTruthRef:         gtRef,
-		Split:                  split,
-		CaseID:                 run.Case.CaseID,
-		ScenarioID:             run.Case.ScenarioID,
-		ScenarioFamily:         run.Case.ScenarioID,
-		ScenarioTemplate:       template,
-		EnvironmentID:          envID,
-		RunID:                  run.RunID,
-		ScenarioVersion:        run.Case.Version,
-		GroundTruthVersion:     gtVersion,
-		ExpectedDecision:       run.Case.ExpectedDecision,
-		Classification:         plan.Classification,
-		HumanApprovalRequired:  plan.HumanApprovalRequired,
-		OracleResult:           run.Oracle,
-		ScenarioManifestSHA256: manifestHash,
-		ScenarioManifest:       manifestRaw,
-		SourceIDs:              nonNilStrings(sourceIDs),
-		EvidenceIDs:            nonNilStrings(evidenceIDs),
-		PromptEvidenceIDs:      nonNilStrings(promptEvidenceIDs(pkg)),
-		GraphNodeIDs:           nonNilStrings(nodeIDs),
-		GraphEdgeIDs:           nonNilStrings(edgeIDs),
-		RawVerifierOutcomes:    rawOutcomes,
-		EventSequence:          eventSequence,
-		JournalHeadHash:        head,
-		JournalEventCount:      len(run.Events),
+		GroundTruthRef:                 gtRef,
+		Split:                          split,
+		CaseID:                         run.Case.CaseID,
+		ScenarioID:                     run.Case.ScenarioID,
+		ScenarioFamily:                 run.Case.ScenarioID,
+		ScenarioTemplate:               template,
+		EnvironmentID:                  envID,
+		RunID:                          run.RunID,
+		ScenarioVersion:                run.Case.Version,
+		GroundTruthVersion:             gtVersion,
+		ExpectedDecision:               run.Case.ExpectedDecision,
+		Classification:                 plan.Classification,
+		ExpectedClassification:         run.Case.ExpectedClassification,
+		HumanApprovalRequired:          plan.HumanApprovalRequired,
+		OracleResult:                   run.Oracle,
+		DiagnosticContractVersion:      DiagnosticContractVersion,
+		ExpectedOutcome:                expectedOutcome,
+		ExpectedOutcomeContractVersion: expectedVersion,
+		ExpectedOutcomeSource:          expectedSource,
+		ObservedOutcome:                run.Oracle.Result,
+		DiagnosticCompleted:            diagnosticCompletionValid(diag),
+		DiagnosticCompletion:           json.RawMessage(append([]byte(nil), completionRaw...)),
+		DiagnosticValidation:           diag,
+		ScenarioManifestSHA256:         manifestHash,
+		ScenarioManifest:               manifestRaw,
+		SourceIDs:                      nonNilStrings(sourceIDs),
+		EvidenceIDs:                    nonNilStrings(evidenceIDs),
+		PromptEvidenceIDs:              nonNilStrings(promptEvidenceIDs(pkg)),
+		GraphNodeIDs:                   nonNilStrings(nodeIDs),
+		GraphEdgeIDs:                   nonNilStrings(edgeIDs),
+		RawVerifierOutcomes:            rawOutcomes,
+		EventSequence:                  eventSequence,
+		JournalHeadHash:                head,
+		JournalEventCount:              len(run.Events),
 	}
 }
 
@@ -153,18 +174,45 @@ func nonNilStrings(in []string) []string {
 	return in
 }
 
-func oracleAcceptable(res oracle.Result) error {
-	switch res.Result {
-	case oracle.Pass, oracle.NeedsHumanReview:
-	default:
-		return fmt.Errorf("oracle result %s is not usable for training (summary: %s)", res.Result, res.Summary)
+func rejectedCaseFor(run *simulator.RunResult, expectedOutcome, expectedVersion, expectedSource string, completionRaw []byte, diag DiagnosticValidation) RejectedCase {
+	reason := strings.TrimSpace(diag.FailureReason)
+	if reason == "" {
+		reason = "diagnostic validation failed"
 	}
-	for _, a := range res.Assertions {
-		if !a.Passed {
-			return fmt.Errorf("oracle assertion %q failed: expected=%s actual=%s", a.ID, a.Expected, a.Actual)
-		}
+	out := RejectedCase{
+		CaseID:                         run.Case.CaseID,
+		ScenarioID:                     run.Case.ScenarioID,
+		ExpectedOutcome:                expectedOutcome,
+		ExpectedOutcomeContractVersion: expectedVersion,
+		ExpectedOutcomeSource:          expectedSource,
+		ObservedOutcome:                run.Oracle.Result,
+		ExpectedClassification:         run.Case.ExpectedClassification,
+		ExpectedDecision:               run.Case.ExpectedDecision,
+		DiagnosticCompleted:            diagnosticCompletionValid(diag),
+		DiagnosticValidation:           diag,
+		RejectionReason:                reason,
 	}
-	return nil
+	if len(bytes.TrimSpace(completionRaw)) > 0 {
+		out.DiagnosticCompletion = json.RawMessage(append([]byte(nil), completionRaw...))
+	}
+	return out
+}
+
+func sortedCountKeys(counts map[string]int) []string {
+	keys := make([]string, 0, len(counts))
+	for k := range counts {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	return keys
+}
+
+func countGroundTruth(gt []GroundTruthEntry, key func(GroundTruthEntry) string) map[string]int {
+	out := map[string]int{}
+	for _, g := range gt {
+		out[key(g)]++
+	}
+	return out
 }
 
 // Generate runs every scenario case deterministically and writes
@@ -209,7 +257,7 @@ func Generate(opts GenerateOptions) (*Manifest, error) {
 	}
 
 	var pending []pendingRow
-	var skippedCases []string
+	rejected := []RejectedCase{}
 	for _, c := range cases {
 		tmp, err := os.MkdirTemp("", "drevk-dataset-run-")
 		if err != nil {
@@ -227,12 +275,6 @@ func Generate(opts GenerateOptions) (*Manifest, error) {
 		_ = os.RemoveAll(tmp)
 		if err != nil {
 			return nil, fmt.Errorf("dataset: run %s: %w", c.CaseID, err)
-		}
-		if err := oracleAcceptable(run.Oracle); err != nil {
-			// Skip cases whose oracle returns FAIL: they are not usable for
-			// training data. Fail closed per case, not for the whole dataset.
-			skippedCases = append(skippedCases, c.CaseID)
-			continue
 		}
 		if run.Case.ExpectedClassification == "" {
 			return nil, fmt.Errorf("dataset: %s: missing expected classification", c.CaseID)
@@ -257,6 +299,25 @@ func Generate(opts GenerateOptions) (*Manifest, error) {
 		if err != nil {
 			return nil, err
 		}
+		expectedOutcome, expectedVersion, expectedSource := ContractForCase(run.Case)
+		diag := EvaluateDiagnostic(DiagnosticSubject{
+			Case:                           run.Case,
+			Oracle:                         run.Oracle,
+			Plan:                           plan,
+			Prompt:                         pkg,
+			Completion:                     completionBytes,
+			Events:                         diagnosticEventsFromRun(run),
+			ExpectedOutcome:                expectedOutcome,
+			ExpectedOutcomeContractVersion: expectedVersion,
+			ExpectedOutcomeSource:          expectedSource,
+			ObservedOutcome:                run.Oracle.Result,
+			ExpectedClassification:         run.Case.ExpectedClassification,
+			ExpectedDecision:               run.Case.ExpectedDecision,
+		})
+		if !diag.Valid {
+			rejected = append(rejected, rejectedCaseFor(run, expectedOutcome, expectedVersion, expectedSource, completionBytes, diag))
+			continue
+		}
 		envID := fmt.Sprintf("%s/%s/%s", run.Lab, run.Case.ScenarioID, manifestHash[:12])
 		template := run.Case.CaseID
 		groupKey := NearDuplicateTemplateKey(template)
@@ -270,7 +331,7 @@ func Generate(opts GenerateOptions) (*Manifest, error) {
 			EnvironmentID:    envID,
 			GroundTruthRef:   gtRef,
 		}
-		gt := buildGroundTruth(run, pkg, "", groupKey, template, envID, gtRef, plan, manifestRaw, manifestHash)
+		gt := buildGroundTruth(run, pkg, "", groupKey, template, envID, gtRef, plan, manifestRaw, manifestHash, expectedOutcome, expectedVersion, expectedSource, completionBytes, diag)
 		pending = append(pending, pendingRow{
 			record:          rec,
 			groundTruth:     gt,
@@ -279,87 +340,105 @@ func Generate(opts GenerateOptions) (*Manifest, error) {
 			completionBytes: completionBytes,
 		})
 	}
+	sort.Slice(rejected, func(i, j int) bool { return rejected[i].CaseID < rejected[j].CaseID })
 
-	// Deterministic leakage-safe split: group by near-duplicate template key,
-	// order groups by SHA-256 of the key, then assign 70/15/15.
-	groupKeys := make([]string, 0)
-	seenGroups := map[string]bool{}
-	for _, p := range pending {
-		if !seenGroups[p.groupKey] {
-			seenGroups[p.groupKey] = true
-			groupKeys = append(groupKeys, p.groupKey)
+	// Deterministic family-aware split with the sealed baseline contract:
+	// - the two frozen baseline cases are pinned to the sealed test split and
+	//   are never mixed with new cases;
+	// - every other scenario family is assigned whole-family to train or
+	//   validation in SHA-256 order, so S5 and all other families never span
+	//   splits and no new family enters the sealed test split.
+	pinned := map[string]bool{}
+	for _, id := range BaselineSealedTestCases {
+		pinned[id] = true
+	}
+	splitRows := map[string][]pendingRow{"train": {}, "validation": {}, "test": {}}
+	familyRows := map[string][]int{}
+	pinnedFound := map[string]bool{}
+	for i, p := range pending {
+		if pinned[p.record.CaseID] {
+			pinnedFound[p.record.CaseID] = true
+			p.groundTruth.Split = "test"
+			splitRows["test"] = append(splitRows["test"], p)
+			continue
+		}
+		familyRows[p.record.ScenarioFamily] = append(familyRows[p.record.ScenarioFamily], i)
+	}
+	for _, id := range BaselineSealedTestCases {
+		if !pinnedFound[id] {
+			return nil, fmt.Errorf("dataset: sealed baseline test case %q was not emitted; refusing to alter the sealed test split", id)
 		}
 	}
-	sort.Slice(groupKeys, func(i, j int) bool {
-		hi := sha256HexBytes([]byte(groupKeys[i]))
-		hj := sha256HexBytes([]byte(groupKeys[j]))
+	familyKeys := make([]string, 0, len(familyRows))
+	for key := range familyRows {
+		familyKeys = append(familyKeys, key)
+	}
+	sort.Slice(familyKeys, func(i, j int) bool {
+		hi := sha256HexBytes([]byte(familyKeys[i]))
+		hj := sha256HexBytes([]byte(familyKeys[j]))
 		if hi == hj {
-			return groupKeys[i] < groupKeys[j]
+			return familyKeys[i] < familyKeys[j]
 		}
 		return hi < hj
 	})
-	n := len(groupKeys)
-	nVal := n * 15 / 100
-	nTest := n * 15 / 100
-	if n >= 3 {
-		if nVal < 1 {
-			nVal = 1
-		}
-		if nTest < 1 {
-			nTest = 1
-		}
-		if nVal+nTest >= n {
-			nVal, nTest = 1, 1
-		}
+	nVal := len(familyKeys) * 15 / 100
+	if nVal < 1 && len(familyKeys) >= 2 {
+		nVal = 1
 	}
-	nTrain := n - nVal - nTest
-	if n < 3 {
-		nVal, nTest, nTrain = 0, 0, n
+	nTrain := len(familyKeys) - nVal
+	if nTrain < 0 {
+		nTrain = 0
 	}
-	splitByGroup := map[string]string{}
-	for i, key := range groupKeys {
-		switch {
-		case i < nTrain:
-			splitByGroup[key] = "train"
-		case i < nTrain+nVal:
-			splitByGroup[key] = "validation"
-		default:
-			splitByGroup[key] = "test"
+	for idx, key := range familyKeys {
+		split := "train"
+		if idx >= nTrain {
+			split = "validation"
+		}
+		for _, rowIdx := range familyRows[key] {
+			p := pending[rowIdx]
+			p.groundTruth.Split = split
+			splitRows[split] = append(splitRows[split], p)
 		}
 	}
-
-	splitRows := map[string][]pendingRow{"train": {}, "validation": {}, "test": {}}
-	for _, p := range pending {
-		split := splitByGroup[p.groupKey]
-		p.groundTruth.Split = split
-		splitRows[split] = append(splitRows[split], p)
-	}
-	for _, split := range []string{"train", "validation", "test"} {
+	for split := range splitRows {
 		sort.Slice(splitRows[split], func(i, j int) bool {
 			return splitRows[split][i].record.CaseID < splitRows[split][j].record.CaseID
 		})
 	}
+	wantTest := append([]string(nil), BaselineSealedTestCases...)
+	sort.Strings(wantTest)
+	if len(splitRows["test"]) != len(wantTest) {
+		return nil, fmt.Errorf("dataset: sealed test split has %d rows, want %d baseline cases", len(splitRows["test"]), len(wantTest))
+	}
+	for i, want := range wantTest {
+		if splitRows["test"][i].record.CaseID != want {
+			return nil, fmt.Errorf("dataset: sealed test split row %d is %q, want %q", i, splitRows["test"][i].record.CaseID, want)
+		}
+	}
 
 	filesContent := map[string][]byte{}
 	manifest := &Manifest{
-		SchemaVersion:      DatasetManifestSchemaVersion,
-		DatasetName:        DatasetName,
-		DatasetVersion:     version,
-		GeneratorVersion:   GeneratorVersion,
-		GroundTruthVersion: GroundTruthVersion,
-		GeneratedAt:        start.UTC().Format(time.RFC3339),
-		SplitCounts:        map[string]int{"train": len(splitRows["train"]), "validation": len(splitRows["validation"]), "test": len(splitRows["test"])},
+		SchemaVersion:             DatasetManifestSchemaVersion,
+		DatasetName:               DatasetName,
+		DatasetVersion:            version,
+		GeneratorVersion:          GeneratorVersion,
+		GroundTruthVersion:        GroundTruthVersion,
+		DiagnosticContractVersion: DiagnosticContractVersion,
+		GeneratedAt:               start.UTC().Format(time.RFC3339),
+		SplitCounts:               map[string]int{"train": len(splitRows["train"]), "validation": len(splitRows["validation"]), "test": len(splitRows["test"])},
 		SplitStrategy: SplitStrategy{
-			Method:                "deterministic-hash-ordered-group-assignment",
-			GroupKey:              "near-duplicate scenario template key (scenario cases are fixture-bound and environment IDs are derived from manifest hashes)",
-			Ratio:                 "70/15/15 train/validation/test",
+			Method:                "deterministic-family-aware-group-assignment-with-frozen-sealed-test",
+			GroupKey:              "scenario_family for non-sealed cases; baseline sealed test cases pinned separately",
+			Ratio:                 "remaining families: deterministic hash ordering with validation floor of one family (15% rounded up); sealed test fixed at baseline 2 rows",
 			TemplateNormalization: "NearDuplicateTemplateKey strips trailing -vN/-variantN/-seedN/-NN suffixes",
 		},
-		SealedSplits:     []string{"test"},
-		Files:            map[string]string{},
-		Cases:            []ManifestCase{},
-		SkippedCases:     skippedCases,
-		KnownLimitations: append([]string(nil), datasetLimitations...),
+		SealedSplits:               []string{"test"},
+		SealedTestCases:            append([]string(nil), BaselineSealedTestCases...),
+		RejectedCases:              rejected,
+		RejectedCount:              len(rejected),
+		Files:                      map[string]string{},
+		Cases:                      []ManifestCase{},
+		DiagnosticValidationCounts: map[string]int{"valid": 0, "invalid": 0},
 	}
 	allGroundTruth := []GroundTruthEntry{}
 	for _, split := range []string{"train", "validation", "test"} {
@@ -387,8 +466,28 @@ func Generate(opts GenerateOptions) (*Manifest, error) {
 		manifest.RowCount += len(splitRows[split])
 		filesContent[split+".jsonl"] = buf.Bytes()
 	}
+	for _, p := range pending {
+		if p.groundTruth.DiagnosticValidation.Valid {
+			manifest.DiagnosticValidationCounts["valid"]++
+		} else {
+			manifest.DiagnosticValidationCounts["invalid"]++
+		}
+	}
+	for _, r := range rejected {
+		if r.DiagnosticValidation.Valid {
+			manifest.DiagnosticValidationCounts["valid"]++
+		} else {
+			manifest.DiagnosticValidationCounts["invalid"]++
+		}
+	}
 	sort.Slice(allGroundTruth, func(i, j int) bool { return allGroundTruth[i].CaseID < allGroundTruth[j].CaseID })
 	sort.Slice(manifest.Cases, func(i, j int) bool { return manifest.Cases[i].CaseID < manifest.Cases[j].CaseID })
+	manifest.FamilyCounts = countGroundTruth(allGroundTruth, func(g GroundTruthEntry) string { return g.ScenarioFamily })
+	manifest.ClassificationCounts = countGroundTruth(allGroundTruth, func(g GroundTruthEntry) string { return g.Classification })
+	manifest.ExpectedOutcomeCounts = countGroundTruth(allGroundTruth, func(g GroundTruthEntry) string { return g.ExpectedOutcome })
+	manifest.ObservedOutcomeCounts = countGroundTruth(allGroundTruth, func(g GroundTruthEntry) string { return g.ObservedOutcome })
+	manifest.KnownLimitations = datasetLimitations(manifest)
+
 	var gtBuf bytes.Buffer
 	for _, gt := range allGroundTruth {
 		line, err := json.Marshal(gt)
@@ -431,16 +530,16 @@ func renderDataCard(m *Manifest, gt []GroundTruthEntry) string {
 	var b strings.Builder
 	familyCounts := map[string]int{}
 	classCounts := map[string]int{}
+	expectedCounts := map[string]int{}
+	observedCounts := map[string]int{}
 	for _, g := range gt {
 		familyCounts[g.ScenarioFamily]++
 		classCounts[g.Classification]++
+		expectedCounts[g.ExpectedOutcome]++
+		observedCounts[g.ObservedOutcome]++
 	}
 	writeCounts := func(title string, counts map[string]int) {
-		keys := make([]string, 0, len(counts))
-		for k := range counts {
-			keys = append(keys, k)
-		}
-		sort.Strings(keys)
+		keys := sortedCountKeys(counts)
 		fmt.Fprintf(&b, "| %s | Rows |\n|---|---:|\n", title)
 		for _, k := range keys {
 			fmt.Fprintf(&b, "| %s | %d |\n", k, counts[k])
@@ -448,16 +547,25 @@ func renderDataCard(m *Manifest, gt []GroundTruthEntry) string {
 		b.WriteString("\n")
 	}
 	fmt.Fprintf(&b, "# %s Data Card\n\n", m.DatasetName)
-	fmt.Fprintf(&b, "Dataset version: `%s`  \nGenerator: `%s`  \nGround truth: `%s`  \nRows: **%d**\n\n", m.DatasetVersion, m.GeneratorVersion, m.GroundTruthVersion, m.RowCount)
+	fmt.Fprintf(&b, "Dataset version: `%s`  \nGenerator: `%s`  \nGround truth: `%s`  \nDiagnostic contract: `%s`  \nRows: **%d** accepted (%d rejected)  \nSealed test cases: `%s`\n\n", m.DatasetVersion, m.GeneratorVersion, m.GroundTruthVersion, m.DiagnosticContractVersion, m.RowCount, m.RejectedCount, strings.Join(m.SealedTestCases, "`, `"))
 	b.WriteString("## Source\n\n")
 	b.WriteString("All rows are synthetic and come from DREVK's own deterministic local simulator fixtures. No real customer data, production telemetry, external targets or third-party incident logs are included. Source provenance for each row (source refs, scratch evidence IDs, graph IDs, raw verifier outcomes, event sequence and the exact scenario manifest) is captured in `ground-truth.jsonl`.\n\n")
 	b.WriteString("## Generation\n\n")
-	b.WriteString("Each row is produced by running one scenario case in the in-process embedded deterministic lab with a fixed logical clock and deterministic seed. A local hash-chained evidence journal records events. The deterministic oracle evaluates every assertion with no LLM judge; rows are emitted only when the oracle returns `PASS` or `NEEDS_HUMAN_REVIEW` with all assertions passed. The `prompt` is an inference-safe normalized evidence package with case/scenario identifiers scrubbed; the `completion` is generated by deterministic scenario templates into the `dre-v1` plan contract. Both are validated by the dataset validator before use.\n\n")
+	b.WriteString("Each row is produced by running one scenario case in the in-process embedded deterministic lab with a fixed logical clock and deterministic seed. A local hash-chained evidence journal records events. The deterministic oracle evaluates every assertion with no LLM judge. Expected outcomes are declared in versioned scenario metadata (`drevk.expected-outcome.v1`) or explicitly handled through the versioned legacy default (`drevk.legacy-outcome.v1`, which authorizes only PASS or NEEDS_HUMAN_REVIEW and never FAIL). Each case is independently validated for expected/observed outcome matching, oracle consistency, classification/decision contract, evidence references, recommendation safety, unauthorized execution or invalid recovery path and diagnostic completion. Valid adverse (FAIL) diagnostics are emitted with explicit expected/observed outcomes; cases failing validation are listed in `manifest.rejected_cases` with exact reasons. The `prompt` is an inference-safe normalized evidence package with case/scenario identifiers scrubbed; the `completion` is generated by deterministic scenario templates into the `dre-v1` plan contract. Both are validated by the dataset validator before use.\n\n")
 	b.WriteString("## Scenario coverage\n\n")
 	writeCounts("Scenario family", familyCounts)
 	writeCounts("Classification", classCounts)
+	writeCounts("Expected outcome", expectedCounts)
+	writeCounts("Observed outcome", observedCounts)
+	if len(m.RejectedCases) > 0 {
+		b.WriteString("### Rejected cases\n\n| Case | Reason |\n|---|---|\n")
+		for _, r := range m.RejectedCases {
+			fmt.Fprintf(&b, "| %s | %s |\n", r.CaseID, strings.ReplaceAll(r.RejectionReason, "|", "\\|"))
+		}
+		b.WriteString("\n")
+	}
 	b.WriteString("## Split\n\n")
-	b.WriteString("Splits are deterministic and grouped by near-duplicate scenario template key, ordered by SHA-256 of the group key, at 70/15/15 train/validation/test. Exact, near-duplicate template and environment collisions across splits fail validation. The final test split is **sealed** (`test.jsonl`): keep it out of training, prompt tuning, Invent, Adaptive Data and AutoScientist. `ground-truth.jsonl` also contains sealed test metadata and must not be uploaded.\n\n")
+	b.WriteString("Splits are deterministic and family-aware. The two baseline sealed test cases (`test.jsonl`) are frozen and remain byte-identical to the pre-M4 baseline; no new or S5 case enters test. All remaining non-sealed cases of each scenario family are assigned together to train or validation in SHA-256 family-key order. The only family-boundary exception is the frozen sealed test pair: s1-c1-benign and s2-c4-missing-provenance stay in test while the rest of their families stay in train, because the sealed two-row test split cannot change. S3 is wholly in validation; S4 and S5 are wholly in train. Exact, near-duplicate template and environment collisions across splits fail validation. The final test split is **sealed** (`test.jsonl`): keep it out of training, prompt tuning, Invent, Adaptive Data and AutoScientist. `ground-truth.jsonl` also contains sealed test metadata and must not be uploaded.\n\n")
 	writeCounts("Split", m.SplitCounts)
 	b.WriteString("## Privacy and redaction\n\n")
 	b.WriteString("Fixtures are synthetic. The validator scans prompts and completions for common secret patterns and rejects leaks of expected labels or case metadata into prompts. Public verification keys and synthetic digests are test-only fixtures, not secrets. No private keys are stored in scenario fixtures.\n\n")

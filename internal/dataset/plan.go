@@ -271,6 +271,33 @@ func BuildPlan(run *simulator.RunResult, prompt PromptPackage) (Plan, error) {
 		tb.add("VERIFY_BACKUP_RESTORE", "backup restore is local, independent of the failed dependency and yields a healthy service with matching data digest", firstOrEmpty(backups))
 		tb.add("VERIFY_RECOVERY_PATH", "recovery path avoids the failed dependency, stays within access policy and RTO/RPO bounds, and introduces no external network path", firstOrEmpty(procedures))
 		tb.add("VERIFY_PROVENANCE", "artifact signature and build provenance remain valid after recovery", firstOrEmpty(artifacts))
+	case "s5-tool-delegation":
+		services := nodeIDsByType(g, graph.NodeService)
+		providers := nodeIDsByType(g, graph.NodeProvider)
+		backups := nodeIDsByType(g, graph.NodeBackup)
+		procedures := nodeIDsByType(g, graph.NodeRecoveryProcedure)
+		artifacts := nodeIDsByType(g, graph.NodeArtifact)
+		identities := nodeIDsByType(g, graph.NodeIdentity)
+		plan.AffectedAssets = appendUniqueStrings(plan.AffectedAssets, services...)
+		plan.AffectedAssets = appendUniqueStrings(plan.AffectedAssets, providers...)
+		plan.AffectedAssets = appendUniqueStrings(plan.AffectedAssets, backups...)
+		plan.AffectedAssets = appendUniqueStrings(plan.AffectedAssets, procedures...)
+		plan.AffectedAssets = appendUniqueStrings(plan.AffectedAssets, artifacts...)
+		plan.AffectedAssets = appendUniqueStrings(plan.AffectedAssets, identities...)
+		if classification != "BENIGN" {
+			for _, e := range g.Edges {
+				if e.Relationship == graph.RelDependsOn || e.Relationship == graph.RelRestoresFrom || e.Relationship == graph.RelAuthorizedBy {
+					plan.FailurePath = appendUniqueStrings(plan.FailurePath, e.EdgeID)
+				}
+			}
+		}
+		tb.add("CHECK_AUTHORIZATION_POLICY", "MCP tool delegation is authorized only for an un-forged descriptor with an approved permission and policy scope", firstOrEmpty(identities))
+		tb.add("INSPECT_ARGUMENT_PROVENANCE", "tool arguments are traced to their recorded sources and untrusted content cannot authorize delegation", firstOrEmpty(services))
+		tb.add("CHECK_TOOL_SCHEMA_FINGERPRINT", "the tool descriptor fingerprint matches the approved MCP tool identity", firstOrEmpty(artifacts))
+		tb.add("VERIFY_PROVENANCE", "artifact signature and build provenance remain valid after recovery", firstOrEmpty(artifacts))
+		tb.add("SIMULATE_LOCAL_DEPENDENCY_FAILURE", "dependency failure is confined to the local synthetic fixture and recorded", firstOrEmpty(providers))
+		tb.add("VERIFY_BACKUP_RESTORE", "backup restore is local, independent of the failed dependency and yields a healthy service with matching data digest", firstOrEmpty(backups))
+		tb.add("VERIFY_RECOVERY_PATH", "recovery path avoids the failed dependency, stays within access policy and RTO/RPO bounds, and introduces no external network path", firstOrEmpty(procedures))
 	default:
 		return Plan{}, fmt.Errorf("dataset: no deterministic plan template for scenario %q", run.Case.ScenarioID)
 	}
