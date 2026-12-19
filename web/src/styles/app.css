@@ -50,8 +50,9 @@
 
 .kv { display: grid; gap: 0.65rem; }
 .kv > div { display: grid; grid-template-columns: 9.5rem 1fr; gap: 1rem; align-items: baseline; }
+@media (max-width: 560px) { .kv > div { grid-template-columns: 1fr; gap: 0.15rem; } }
 .kv dt { color: var(--ink-muted); font-size: 0.85rem; }
-.kv dd { margin: 0; font-size: 0.95rem; }
+.kv dd { margin: 0; font-size: 0.95rem; min-width: 0; overflow-wrap: anywhere; }
 .hash { word-break: break-all; font-size: 0.8rem; }
 
 .t-mono { font-family: var(--font-mono); font-size: 0.82rem; letter-spacing: 0.01em; }
@@ -196,9 +197,10 @@
 
 .assertions, .decisions { list-style: none; display: grid; gap: 0.9rem; }
 .assertion, .decision {
-  display: grid; grid-template-columns: auto 1fr; gap: 1rem;
+  display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 1rem;
   border: 1px solid var(--field); border-radius: 10px; padding: 1rem 1.1rem; background: var(--paper-dim);
 }
+.assertion > div, .decision > div { min-width: 0; overflow-wrap: anywhere; }
 .assertion__vals, .decision__meta { color: var(--ink-muted); font-size: 0.78rem; margin-top: 0.3rem; }
 .assertion__refs, .decision__refs { color: var(--ink-muted); font-size: 0.76rem; margin-top: 0.3rem; }
 .decision__reasons { color: #39424e; font-size: 0.92rem; margin-top: 0.4rem; }
