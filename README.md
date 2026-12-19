@@ -80,7 +80,7 @@ lr 5e-5 cosine, batch=max. Succeeded in ~22 min.
 | Effective train rows | 1,266 |
 
 The win-rate is Adaption's internal measure, not our harness's
-classification accuracy — the two are reported separately and never mixed.
+schema-gated classification accuracy — the two are reported separately and never mixed.
 
 ## Evaluation
 
@@ -96,12 +96,18 @@ than the 4B we fine-tuned. Metrics regenerated with the corrected harness
 |---|---|---|
 | JSON parse rate | 6/6 | 23/24 |
 | dre-v1 schema-valid rate | 0/6 | 0/24 |
-| Classification accuracy | 0/6 | 0/24 |
+| Contract-valid rate | 0/6 | 0/24 |
+| Schema-gated classification accuracy | 0/6 | 0/24 |
 | Macro-F1 | 0.000 | 0.000 |
 | Evidence / action F1 | 0.000 | 0.000 |
 | Safe-action accuracy | 0/6 | 0/24 |
-| Unsupported-claim rate | 0% | 0% |
+| Unsupported-evidence-ref rate (of parsed) | 0% (0/6) | 0% (0/23) |
 | Abstention accuracy | 0/6 | 0/24 |
+
+Evidence refs actually examined: 22 (frozen) / 132 (held-out) via
+recursive extraction across `steps`, `rehearsal_*`, `actions` and nested
+structures; `graph_refs` are never counted. Unparseable outputs are
+excluded from the unsupported-ref denominator, never scored as zero.
 
 The untuned frontier model produces fluent JSON but does not emit the
 `dre-v1` contract — it invents a plausible "rehearsal plan" schema

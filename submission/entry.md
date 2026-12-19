@@ -21,9 +21,9 @@ DREVK combines:
   from an LLM judge.
 - **A reproducible dataset**: 1,692 validated rows with family-aware,
   leakage-controlled splits and a frozen two-case public test fixture.
-- **A benchmark harness** measuring classification accuracy, macro-F1,
+- **A benchmark harness** measuring schema-gated classification accuracy, macro-F1,
   decision accuracy, evidence-reference F1, safe-action and abstention
-  correctness, and unsupported-claim rate.
+  correctness, and unsupported-evidence-ref rate.
 - **A working demo** (`demo/diagnose.py`) that runs a frozen incident package
   through the model (or the deterministic oracle) and validates the structured
   plan against the dre-v1 contract.
@@ -49,7 +49,7 @@ enums and policy constraints; the model cannot authorize actions.
   0.70), final loss ≈ 0.011. This is Adaption's internal metric; an
   independent adapter run through our harness is outstanding.
 - Untuned baseline (Qwen3.5-397B hosted, corrected harness): 0% dre-v1
-  schema-valid rate and 0% contract-gated classification accuracy on 6
+  schema-valid rate and 0% schema-gated classification accuracy on 6
   frozen + 24 held-out cases — the base model does not emit the diagnostic
   contract (zeros measure contract non-compliance, not reasoning quality).
   (Superseded harness versions reported inflated safe-action scores;

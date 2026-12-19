@@ -19,7 +19,7 @@ simulator and oracle that generates oracle-labeled ground truth for five
 scenario families, and (iii) a constrained `dre-v1` output contract enforced
 by deterministic validators. On a frozen evaluation set, the untuned
 frontier baseline (Qwen3.5-397B) achieves **0% dre-v1 schema validity and
-0% contract-gated classification accuracy** on a frozen evaluation set
+0% schema-gated classification accuracy** on a frozen evaluation set
 despite producing valid JSON on every input (the zeros measure contract
 non-compliance, not reasoning quality — §7.2); the AutoScientist-trained adapter reaches a **0.8931 win-rate**
 against its untuned base on the platform's held-out comparison. We release
@@ -235,10 +235,12 @@ Two eval sets, never trained on:
 Metrics (corrected harness, `evaluate.py` v2): JSON parse rate,
 dre-v1 schema-valid rate (strict `schemas/dre-v1-plan.schema.json`
 validation — a parseable JSON object in a foreign schema does **not**
-count), contract-valid rate, classification accuracy, macro-F1, decision
+count), contract-valid rate, schema-gated classification accuracy,
+macro-F1, decision
 proxy accuracy, evidence/action precision-recall-F1, safe-action
 accuracy (never vacuously true — outputs with no evaluable actions fail),
-unsupported-claim rate, abstention accuracy. Harness:
+unsupported-evidence-ref rate (recursive extraction over parsed
+outputs; null when nothing parses), abstention accuracy. Harness:
 `research/eval-harness/evaluate.py` (OpenAI-compatible; temperature 0;
 19 unit tests).
 
@@ -249,11 +251,11 @@ unsupported-claim rate, abstention accuracy. Harness:
 | JSON parse rate | 1.00 | 0.96 |
 | dre-v1 schema-valid rate | 0.00 | 0.00 |
 | Contract-valid rate | 0.00 | 0.00 |
-| Classification accuracy | 0.00 | 0.00 |
+| Schema-gated classification accuracy | 0.00 | 0.00 |
 | Macro-F1 | 0.000 | 0.000 |
 | Evidence/action F1 | 0.000 | 0.000 |
 | Safe-action accuracy | 0.00 | 0.00 |
-| Unsupported-claim rate | 0.00 | 0.00 |
+| Unsupported-evidence-ref rate (parsed denom.) | 0.00 | 0.00 |
 | Abstention accuracy | 0.00 | 0.00 |
 
 (Earlier harness versions reported inflated safe-action/abstention
@@ -268,7 +270,7 @@ proposes a fabricated evidence reference — but it does not know the
 schema, so every output fails schema validation and every diagnostic
 field scores zero. Because no output is schema-valid, safe-action and
 abstention correctness cannot be credited either. We emphasize that all
-of these zeros are **contract-gated**: they record that the output is not
+of these zeros are **schema-gated**: they record that the output is not
 a `dre-v1` plan, not that the underlying diagnosis was wrong — the
 baseline's prose reasoning may be reasonable while its serialization is
 incompatible. This is the honest baseline: the task is not generic
@@ -331,7 +333,7 @@ on oracle-labeled deterministic simulator output under a strict evidence
 contract, is shaped toward a diagnostic capability that a much larger
 general-purpose frontier model lacks entirely on our benchmark — the
 untuned Qwen3.5-397B baseline scores 0% dre-v1 schema validity and 0%
-classification accuracy under the corrected harness, while the adapter
+schema-gated classification accuracy under the corrected harness, while the adapter
 reaches a platform-internal win-rate of 0.8931 against its own untuned
 base. We are explicit that these are different measurements on different
 model pairings; a controlled same-harness base-vs-adapter comparison

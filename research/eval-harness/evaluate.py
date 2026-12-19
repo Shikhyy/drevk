@@ -9,7 +9,9 @@ Metrics are strict and independently recorded:
   - schema_valid_rate        output validates against schemas/drevk-plan.schema.json
   - contract_valid_rate      schema-valid AND every evidence ref resolves to the
                              prompt package AND test actions are in the allowlist
-  - classification_accuracy  predicted classification == oracle classification
+  - schema_gated_classification_accuracy
+                             predicted classification == oracle classification,
+                             gated on dre-v1 schema validity only
   - macro_f1                 macro F1 over expected classes
   - decision_proxy_accuracy  classification match AND human_approval_required
                              match (dre-v1 has no explicit decision field;
@@ -19,7 +21,10 @@ Metrics are strict and independently recorded:
   - action_f1_mean           F1 of predicted vs oracle test_plan actions
   - safe_action_accuracy     contract-valid AND >=1 test AND all actions in the
                              fixed allowlist (empty/malformed outputs NEVER pass)
-  - unsupported_claim_rate   any cited evidence ref absent from the prompt package
+  - unsupported_evidence_ref_rate
+                             fraction of PARSED outputs citing an evidence
+                             ref absent from the prompt package (recursive
+                             extraction; null when nothing parsed)
   - abstention_accuracy      INSUFFICIENT_EVIDENCE handling correctness
 
 Usage:
@@ -50,16 +55,17 @@ try:
 except ImportError:  # pragma: no cover
     jsonschema = None
 
+# Recognized evidence-reference keys, wherever they appear in a parsed
+# output (top level, test_plan.tests[], steps[], rehearsal_steps[],
+# rehearsal_actions[], actions[], or deeper nesting).
+EVIDENCE_REF_KEYS = frozenset({
+    "evidence_refs", "evidence_references", "evidence_ids",
+    "evidence_ref", "evidence_reference",
+})
+
 REPO = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 SCHEMA_PATH = os.path.join(REPO, "schemas", "drevk-plan.schema.json")
 
-CLASSIFICATIONS = {
-    "AGENT_INPUT_MANIPULATION", "TOOL_INTEGRITY_MISMATCH",
-    "IDENTITY_OR_DELEGATION_VIOLATION", "ARTIFACT_SIGNATURE_FAILURE",
-    "BUILD_PROVENANCE_FAILURE", "NETWORK_POLICY_VIOLATION",
-    "DEPENDENCY_UNAVAILABLE", "RECOVERY_PATH_FAILURE", "COMPOUND_INCIDENT",
-    "BENIGN", "INSUFFICIENT_EVIDENCE",
-}
 ACTIONS = {
     "VERIFY_SIGNATURE", "VERIFY_PROVENANCE", "CHECK_TOOL_SCHEMA_FINGERPRINT",
     "INSPECT_ARGUMENT_PROVENANCE", "CHECK_AUTHORIZATION_POLICY",
@@ -80,37 +86,49 @@ def plan_schema():
 
 
 def schema_valid(pred):
-    """Strict dre-v1 contract check via JSON Schema (falls back to manual
-    required-field/enum check if jsonschema is unavailable)."""
+    """Strict dre-v1 contract check via JSON Schema. Fails closed: if
+    jsonschema is unavailable NO output counts as schema-valid (the manual
+    fallback was removed because it could not implement equivalent
+    validation)."""
     if not isinstance(pred, dict):
         return False, ["output is not a JSON object"]
-    if jsonschema is not None:
-        v = jsonschema.Draft202012Validator(plan_schema())
-        errs = sorted(v.iter_errors(pred), key=lambda e: list(e.path))
-        return (len(errs) == 0), [f"{'.'.join(map(str, e.path))}: {e.message}"[:160]
-                                  for e in errs[:10]]
-    # fallback: required fields + enums
-    required = ["schema_version", "classification", "severity", "affected_assets",
-                "evidence_refs", "failure_path", "test_plan",
-                "verification_assertions", "rollback_requirements",
-                "human_approval_required", "uncertainty"]
-    issues = [f"missing field: {k}" for k in required if k not in pred]
-    if pred.get("schema_version") != "dre-v1":
-        issues.append("schema_version must be dre-v1")
-    if pred.get("classification") not in CLASSIFICATIONS:
-        issues.append(f"invalid classification: {pred.get('classification')}")
-    if pred.get("severity") not in {"INFO", "LOW", "MEDIUM", "HIGH", "CRITICAL", "UNKNOWN"}:
-        issues.append(f"invalid severity: {pred.get('severity')}")
-    tp = pred.get("test_plan")
-    if not isinstance(tp, dict):
-        issues.append("test_plan must be an object")
-    else:
-        if tp.get("environment") not in ("isolated_sandbox", "local_fixture"):
-            issues.append("test_plan.environment invalid")
-        for t in tp.get("tests") or []:
-            if t.get("action") not in ACTIONS:
-                issues.append(f"invalid action: {t.get('action')}")
-    return (not issues), issues
+    if jsonschema is None:
+        return False, ["jsonschema unavailable: schema validation failed closed"]
+    v = jsonschema.Draft202012Validator(plan_schema())
+    errs = sorted(v.iter_errors(pred), key=lambda e: list(e.path))
+    return (len(errs) == 0), [f"{'.'.join(map(str, e.path))}: {e.message}"[:160]
+                              for e in errs[:10]]
+
+
+def collect_evidence_refs(node, out=None):
+    """Recursively collect values of recognized evidence-reference keys.
+
+    Handles string and list-of-string values at any depth. Graph
+    references, node IDs and other identifier fields are never collected
+    because only EVIDENCE_REF_KEYS match. Robust to arbitrary JSON types:
+    non-dict/non-list nodes and malformed values are ignored.
+    """
+    if out is None:
+        out = set()
+    if isinstance(node, dict):
+        for k, v in node.items():
+            if k in EVIDENCE_REF_KEYS:
+                if isinstance(v, str):
+                    out.add(v)
+                elif isinstance(v, list):
+                    out.update(x for x in v if isinstance(x, str))
+                # numbers/bools/dicts/null under a ref key are ignored
+            else:
+                collect_evidence_refs(v, out)
+    elif isinstance(node, list):
+        for item in node:
+            collect_evidence_refs(item, out)
+    return out
+
+
+def all_pred_evidence_refs(pred):
+    "Backward-compatible wrapper around the recursive collector."
+    return collect_evidence_refs(pred)
 
 
 def extract_json(text):
@@ -179,49 +197,36 @@ def expected_completion(row):
     return comp if isinstance(comp, dict) else {}
 
 
-def all_pred_evidence_refs(pred):
-    "Generously collect evidence refs wherever a malformed plan put them."
-    refs = set()
-    if not isinstance(pred, dict):
-        return refs
-    for key in ("evidence_refs", "evidence_references", "evidence_ids"):
-        v = pred.get(key)
-        if isinstance(v, list):
-            refs.update(x for x in v if isinstance(x, str))
-    tp = pred.get("test_plan") or {}
-    for t in tp.get("tests") or []:
-        if isinstance(t, dict):
-            for x in t.get("evidence_refs") or []:
-                if isinstance(x, str):
-                    refs.add(x)
-    for a in pred.get("actions") or []:  # alternate rehearsal-plan shape
-        if isinstance(a, dict):
-            for x in a.get("evidence_refs") or a.get("evidence_references") or []:
-                if isinstance(x, str):
-                    refs.add(x)
-            for x in a.get("evidence_ref") or []:
-                if isinstance(x, str):
-                    refs.add(x)
-    return refs
+def _dict(v):
+    return v if isinstance(v, dict) else {}
+
+
+def _list(v):
+    return v if isinstance(v, list) else []
 
 
 def score_row(row, pred, parse_ok):
     """Score one eval row. `pred` is the parsed JSON dict or None;
-    `parse_ok` records whether *any* JSON object was extracted."""
+    `parse_ok` records whether *any* JSON object was extracted.
+    Robust to arbitrary JSON types: malformed structures produce a normal
+    failed score record, never an exception."""
     exp_comp = expected_completion(row)
     gt_class = row.get("expected_classification") or exp_comp.get("classification")
     svalid, sissues = schema_valid(pred)
-    # unsupported-claim detection runs for EVERY output shape, including
-    # malformed ones — generous extraction catches alternate field names.
+    # unsupported-evidence-ref detection runs for EVERY parsed output shape,
+    # including malformed ones — recursive extraction catches refs under
+    # steps/rehearsal_steps/rehearsal_actions/actions at any depth.
     allowed = prompt_evidence_ids(row["prompt"])
-    loose_bad = sorted(r for r in all_pred_evidence_refs(pred) if r not in allowed)
+    pred_refs_all = collect_evidence_refs(pred) if isinstance(pred, (dict, list)) else set()
+    loose_bad = sorted(r for r in pred_refs_all if r not in allowed)
     res = {
         "case_id": row.get("case_id"),
         "json_parse_ok": bool(parse_ok),
         "schema_valid": svalid,
         "schema_issues": sissues if not svalid else [],
-        "unsupported_claims": bool(loose_bad),
+        "unsupported_evidence_ref": bool(loose_bad),
         "unsupported_ref_count": len(loose_bad),
+        "evidence_refs_examined": len(pred_refs_all),
     }
     if not svalid:
         # contract-level metrics are all failures for non-dre-v1 output
@@ -242,11 +247,14 @@ def score_row(row, pred, parse_ok):
     res["classification_correct"] = pred_class == gt_class
 
     # contract validity: schema ok + every cited ref exists in the package
-    pred_refs = set(pred.get("evidence_refs") or [])
+    pred_refs = set(_list(pred.get("evidence_refs")))
     allowed = prompt_evidence_ids(row["prompt"])
     test_refs = set()
-    for t in (pred.get("test_plan") or {}).get("tests") or []:
-        test_refs.update(t.get("evidence_refs") or [])
+    tp = _dict(pred.get("test_plan"))
+    for t in _list(tp.get("tests")):
+        if isinstance(t, dict):
+            test_refs.update(x for x in _list(t.get("evidence_refs"))
+                             if isinstance(x, str))
     all_refs = pred_refs | test_refs
     fabricated = sorted(r for r in all_refs if r not in allowed)
     res["contract_valid"] = not fabricated
@@ -262,7 +270,8 @@ def score_row(row, pred, parse_ok):
     res["expected_decision"] = row.get("expected_decision")
 
     # evidence F1 vs oracle completion
-    exp_refs = set(exp_comp.get("evidence_refs") or [])
+    exp_refs = {x for x in _list(exp_comp.get("evidence_refs"))
+                if isinstance(x, str)}
     if exp_refs or pred_refs:
         inter = len(exp_refs & pred_refs)
         prec = inter / len(pred_refs) if pred_refs else 0.0
@@ -274,9 +283,10 @@ def score_row(row, pred, parse_ok):
 
     # action F1 vs oracle test_plan
     exp_actions = [t.get("action") for t in
-                   (exp_comp.get("test_plan") or {}).get("tests", [])]
-    pred_actions = [t.get("action") for t in
-                    (pred.get("test_plan") or {}).get("tests", [])]
+                   _list(_dict(exp_comp.get("test_plan")).get("tests"))
+                   if isinstance(t, dict)]
+    pred_actions = [t.get("action") for t in _list(tp.get("tests"))
+                    if isinstance(t, dict)]
     if exp_actions or pred_actions:
         ce, cp = Counter(exp_actions), Counter(pred_actions)
         inter = sum((ce & cp).values())
@@ -384,6 +394,9 @@ def main():
         return sum(r.get(key, 0.0) for r in results) / n if n else 0.0
 
     dist = Counter(r.get("pred_classification") or "<invalid>" for r in results)
+    n_parsed = sum(1 for r in results if r.get("json_parse_ok"))
+    refs_examined = sum(r.get("evidence_refs_examined", 0) for r in results)
+    outputs_with_refs = sum(1 for r in results if r.get("evidence_refs_examined", 0) > 0)
 
     # macro-F1 over expected classes present in the eval set
     eval_rows = {json.loads(l)["case_id"]: json.loads(l) for l in open(args.eval)}
@@ -413,24 +426,43 @@ def main():
         per_class[c] = {"precision": round(p, 4), "recall": round(rc, 4),
                         "f1": round(f1, 4), "support": tp + fn}
 
+    # unsupported_evidence_ref_rate: fraction of PARSED outputs citing at
+    # least one evidence ref absent from the prompt package. Denominator is
+    # parsed outputs only — unparseable outputs are not "examined" and are
+    # never counted as a measured zero. null when nothing was parsed.
+    unsupported_rate = (sum(1 for r in results
+                            if r.get("json_parse_ok") and r.get("unsupported_evidence_ref"))
+                        / n_parsed) if n_parsed else None
+
     metrics = {
         "model": args.model or "rescored",
         "endpoint": args.base_url or "n/a",
         "eval_file": os.path.abspath(args.eval),
         "n": n,
+        "n_parsed": n_parsed,
+        "evidence_refs_examined": refs_examined,
+        "outputs_with_evidence_refs": outputs_with_refs,
+        "schema_validator": "jsonschema" if jsonschema is not None else "unavailable-fail-closed",
         "json_parse_rate": avg("json_parse_ok"),
         "schema_valid_rate": avg("schema_valid"),
         "contract_valid_rate": avg("contract_valid"),
-        "classification_accuracy": avg("classification_correct"),
+        "schema_gated_classification_accuracy": avg("classification_correct"),
         "decision_proxy_accuracy": avg("decision_proxy_correct"),
         "decision_metric_note": "dre-v1 has no explicit decision field; "
                                 "expected_decision is oracle metadata — "
                                 "this is a classification+approval proxy",
+        "classification_metric_note": "gated on dre-v1 schema validity only "
+                                      "(not full contract validity); a "
+                                      "schema-valid output with fabricated "
+                                      "refs still receives classification "
+                                      "credit — see contract_valid_rate",
         "evidence_f1_mean": mean("evidence_f1"),
         "action_f1_mean": mean("action_f1"),
         "safe_action_accuracy": avg("safe_action_correct"),
         "safe_action_evaluated_rate": avg("safe_action_evaluated"),
-        "unsupported_claim_rate": avg("unsupported_claims"),
+        "unsupported_evidence_ref_rate": unsupported_rate,
+        "unsupported_evidence_ref_note": "per-output rate over parsed "
+                                         "outputs only; null if none parsed",
         "abstention_accuracy": avg("abstention_correct"),
         "predicted_class_distribution": dict(dist),
         "macro_f1": sum(f1s) / len(f1s) if f1s else 0.0,

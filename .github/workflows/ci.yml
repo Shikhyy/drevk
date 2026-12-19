@@ -41,10 +41,14 @@ jobs:
           python-version: '3.12'
       - name: Install dependencies
         run: pip install -r requirements.txt
+      - name: Generate scenario variants
+        run: python3 research/variant-gen/gen_variants.py 140
+      - name: Variant-generator tests
+        run: python3 research/variant-gen/test_gen_variants.py
       - name: Eval-harness unit tests
         run: python3 research/eval-harness/test_evaluate.py
       - name: Compile-check demo and scripts
-        run: python3 -m py_compile demo/diagnose.py research/eval-harness/evaluate.py research/eval-harness/build_splits.py research/variant-gen/gen_variants.py
+        run: python3 -m py_compile demo/diagnose.py research/eval-harness/evaluate.py research/eval-harness/build_splits.py research/variant-gen/gen_variants.py research/variant-gen/test_gen_variants.py
 
   secrets:
     runs-on: ubuntu-latest

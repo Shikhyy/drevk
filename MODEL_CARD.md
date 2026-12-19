@@ -42,7 +42,8 @@ compound incidents, benign operations and insufficient-evidence abstention.
   `test_evaluate.py`; strict `dre-v1` JSON-schema validation).
 - Base-model baseline (hosted Qwen3.5-397B, rescored with the corrected
   harness): `metrics/*-v2.json` — JSON parse ≈1.0 but dre-v1 schema-valid
-  rate 0.0, classification accuracy 0.0 on both sets.
+  rate 0.0, schema-gated classification accuracy 0.0 on both sets
+(22/132 evidence refs examined via recursive extraction; none unsupported).
 - Fine-tuned adapter: **not yet independently evaluated through this
   harness.** Adaption does not serve fine-tuned checkpoints and no hosted
   Qwen3.5-4B endpoint is available, so the only measured quality signal is
