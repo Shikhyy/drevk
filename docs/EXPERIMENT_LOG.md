@@ -110,3 +110,23 @@ S5 exercises:
   untuned 4B, so no controlled base-vs-adapter comparison exists; the
   platform win-rate is reported separately and never mixed with harness
   metrics.
+
+### Dataset v3 regeneration (class-coverage improvement, not yet trained)
+
+- `gen_variants.py` gained an oracle-safe `mutate_s2` (approved-signer/
+  builder pools + reference-artifact tag; digests, signatures and the
+  in-toto payload are never touched).
+- First mutator revision produced 376 exact-duplicate prompts (mutation
+  space smaller than variant count); pools widened to 10 identities and
+  the reference tag varied — validator now passes clean.
+- `drevk dataset generate --scenarios scenarios-v2` → **2,526 rows,
+  0 rejected**; `dataset validate` → valid, 0 duplicate issues, sealed
+  test hash unchanged (`sha256:3a65f961…`).
+- `build_splits.py` → 2,100 train / 420 eval-extra / 4 val / 2 test.
+- Train class coverage improves sharply: ARTIFACT_SIGNATURE_FAILURE 700,
+  BUILD_PROVENANCE_FAILURE 140, INSUFFICIENT_EVIDENCE ~140 (was 0–1);
+  NETWORK_POLICY_VIOLATION, DEPENDENCY_UNAVAILABLE and
+  COMPOUND_INCIDENT remain uncovered.
+- **v3 is not the released corpus**: the published adapter was trained on
+  the v2 splits (`datasets/release/`), so v3 awaits a future approved
+  training run before any release-manifest update.
