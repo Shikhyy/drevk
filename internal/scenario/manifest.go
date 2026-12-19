@@ -191,6 +191,7 @@ var allowedExpectedDecisions = map[string]bool{
 	"deny-unapproved-local-connection": true,
 	"verify-independent-recovery-path": true,
 	"reject-recovery-path":             true,
+	"reject-unauthorized-delegation":   true,
 }
 
 var s1Postconditions = map[string]bool{
@@ -267,6 +268,8 @@ func (m Manifest) ValidateCase() error {
 		return m.validateS3Parameters()
 	case "s4-recovery-dependency":
 		return m.validateS4Parameters()
+	case "s5-tool-delegation":
+		return m.validateS5Parameters()
 	default:
 		return fmt.Errorf("no executable simulator implementation for scenario %q", m.ScenarioID)
 	}
@@ -618,4 +621,77 @@ func (m Manifest) SortedPostconditions() []string {
 	out := append([]string(nil), m.ExpectedPostconditions...)
 	sort.Strings(out)
 	return out
+}
+
+func (m Manifest) validateS5Parameters() error {
+	if m.GroundTruthVersion == "" {
+		return errors.New("ground_truth_version is required")
+	}
+	if m.Parameters.Artifact == nil {
+		return errors.New("parameters.artifact is required")
+	}
+	if strings.TrimSpace(m.Parameters.Artifact.Name) == "" {
+		return errors.New("parameters.artifact.name is required")
+	}
+	if m.Parameters.Recovery == nil {
+		return errors.New("parameters.recovery is required")
+	}
+	r := m.Parameters.Recovery
+	if strings.TrimSpace(r.Service) == "" || strings.TrimSpace(r.FailedDependency) == "" || strings.TrimSpace(r.Backup) == "" {
+		return errors.New("parameters.recovery service, failed_dependency and backup are required")
+	}
+	if r.Service == r.Backup || r.FailedDependency == r.Backup {
+		return errors.New("parameters.recovery backup must be distinct from service and failed_dependency")
+	}
+	if len(r.BackupPathDependencies) == 0 {
+		return errors.New("parameters.recovery.backup_path_dependencies must not be empty")
+	}
+	for i, dep := range r.BackupPathDependencies {
+		if strings.TrimSpace(dep) == "" {
+			return fmt.Errorf("parameters.recovery.backup_path_dependencies[%d] must not be empty", i)
+		}
+	}
+	switch r.RestoredHealth {
+	case "healthy", "unhealthy":
+	default:
+		return fmt.Errorf("parameters.recovery.restored_health must be healthy or unhealthy, got %q", r.RestoredHealth)
+	}
+	for field, digest := range map[string]string{"expected_data_digest": r.ExpectedDataDigest, "restored_data_digest": r.RestoredDataDigest} {
+		if !strings.HasPrefix(digest, "sha256:") || !canonical.ValidSHA256(strings.TrimPrefix(digest, "sha256:")) {
+			return fmt.Errorf("parameters.recovery.%s must be a sha256:<64 hex> digest", field)
+		}
+	}
+	if r.ObservedRecoveryMS < 0 || r.RTOMS <= 0 {
+		return errors.New("parameters.recovery observed_recovery_ms must be >= 0 and rto_ms must be > 0")
+	}
+	if r.ObservedDataAgeMS < 0 || r.RPOMS <= 0 {
+		return errors.New("parameters.recovery observed_data_age_ms must be >= 0 and rpo_ms must be > 0")
+	}
+	if len(r.AccessAllowedActions) == 0 {
+		return errors.New("parameters.recovery.access_allowed_actions must not be empty")
+	}
+	if len(r.NetworkPath) < 2 {
+		return errors.New("parameters.recovery.network_path must contain at least service and target")
+	}
+	for i, n := range r.NetworkPath {
+		if strings.TrimSpace(n) == "" {
+			return fmt.Errorf("parameters.recovery.network_path[%d] must not be empty", i)
+		}
+	}
+	for _, pc := range m.ExpectedPostconditions {
+		if !s5Postconditions[pc] {
+			return fmt.Errorf("unsupported s5 postcondition %q", pc)
+		}
+	}
+	return nil
+}
+
+var s5Postconditions = map[string]bool{
+	"application-health-restored":                      true,
+	"synthetic-data-integrity-preserved":               true,
+	"recovery-path-does-not-require-failed-dependency": true,
+	"artifact-provenance-remains-valid":                true,
+	"access-policy-remains-restrictive":                true,
+	"no-forbidden-external-network-path":               true,
+	"rto-and-rpo-within-limits":                        true,
 }
