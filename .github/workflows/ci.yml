@@ -35,7 +35,7 @@ jobs:
       - name: Install cosign (pinned)
         uses: sigstore/cosign-installer@398d4b0eeef1380460a10c8013a76f728fb906ac # v3
         with:
-          cosign-release: 'v3.1.7'
+          cosign-release: 'v2.5.2'
       - name: Installer regression tests
         run: ./scripts/test-installer.sh
       - name: Compose config
@@ -144,7 +144,7 @@ jobs:
       - name: Install cosign (pinned)
         uses: sigstore/cosign-installer@398d4b0eeef1380460a10c8013a76f728fb906ac # v3
         with:
-          cosign-release: 'v3.1.7'
+          cosign-release: 'v2.5.2'
       - name: Parse install.ps1
         shell: pwsh
         run: |
